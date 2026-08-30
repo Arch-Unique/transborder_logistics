@@ -63,7 +63,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '144305290224',
     projectId: 'fleetsync-7b223',
     storageBucket: 'fleetsync-7b223.firebasestorage.app',
-    iosBundleId: 'com.archyuniq.fleetsync',
+    iosBundleId: 'ng.idlelabs.tbl',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
@@ -72,7 +72,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '144305290224',
     projectId: 'fleetsync-7b223',
     storageBucket: 'fleetsync-7b223.firebasestorage.app',
-    iosBundleId: 'com.archyuniq.fleetsync',
+    iosBundleId: 'ng.idlelabs.tbl',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
