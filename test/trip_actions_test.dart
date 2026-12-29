@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:syncfusion_flutter_signaturepad/signaturepad.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/driver/trip_actions.dart';
 import 'package:transborder_logistics/src/global/model/user.dart';
+import 'package:transborder_logistics/src/global/services/barrel.dart';
 
 Future<void> show(WidgetTester tester, Widget child) async {
   tester.view.physicalSize = const Size(412, 915);
@@ -26,6 +27,13 @@ Delivery trip({DateTime? started}) => Delivery(
     );
 
 void main() {
+  // The theme reads dark mode from AppService.
+  setUpAll(() {
+    Get.put(MyPrefService(), permanent: true);
+    Get.put(DioApiService(), permanent: true);
+    Get.put(AppService(), permanent: true);
+  });
+
   testWidgets('offers the right action for the state of the trip', (t) async {
     await show(t, DriverTripButton(trip()));
     expect(find.text("Start Trip"), findsOneWidget);
@@ -41,6 +49,7 @@ void main() {
     expect(find.byType(SfSignaturePad), findsOneWidget);
     expect(t.takeException(), isNull);
 
+    await t.ensureVisible(find.text("Confirm"));
     await t.tap(find.text("Confirm"));
     await t.pump();
     await t.pump(const Duration(seconds: 2));
