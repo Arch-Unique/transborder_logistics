@@ -1,0 +1,267 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:transborder_logistics/src/features/auth/auth_page.dart';
+import 'package:transborder_logistics/src/features/auth/controllers/auth_controller.dart';
+import 'package:transborder_logistics/src/features/dashboard/controllers/dashboard_controller.dart';
+import 'package:transborder_logistics/src/features/dashboard/repository/app_repo.dart';
+import 'package:transborder_logistics/src/features/dashboard/views/admin/dashboard.dart';
+import 'package:transborder_logistics/src/features/dashboard/views/admin/drawer.dart';
+import 'package:transborder_logistics/src/features/dashboard/views/admin/master_data.dart';
+import 'package:transborder_logistics/src/features/dashboard/views/admin/resource_history.dart';
+import 'package:transborder_logistics/src/features/dashboard/views/driver/driver_home.dart';
+import 'package:transborder_logistics/src/features/dashboard/views/shared.dart';
+import 'package:transborder_logistics/src/global/model/barrel.dart';
+import 'package:transborder_logistics/src/global/services/barrel.dart';
+import 'package:transborder_logistics/src/src_barrel.dart';
+import 'package:transborder_logistics/src/utils/utils_barrel.dart';
+
+/// Lays out the main screens with sample records, so a screen that breaks or
+/// overflows fails here. With --dart-define=shots=true (and --update-goldens)
+/// it also saves a picture of each for review.
+const shots = bool.fromEnvironment("shots");
+
+const phone = Size(412, 915);
+const desk = Size(1440, 900);
+
+late DashboardController c;
+
+Future<void> loadFonts() async {
+  final fonts = json.decode(
+      await rootBundle.loadString("FontManifest.json")) as List<dynamic>;
+  for (final f in fonts) {
+    final loader = FontLoader(f["family"] as String);
+    for (final a in f["fonts"] as List<dynamic>) {
+      loader.addFont(rootBundle.load(a["asset"] as String));
+    }
+    await loader.load();
+  }
+}
+
+Future<void> show(WidgetTester t, String name, Size size, Widget child,
+    {bool dark = false}) async {
+  Get.find<AppService>().isDarkMode.value = dark;
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(GetMaterialApp(
+    key: UniqueKey(),
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      scaffoldBackgroundColor: AppColors.primaryColorBackground,
+      fontFamily: Assets.appFontFamily,
+      primarySwatch: AppColors.primaryColor,
+      brightness: dark ? Brightness.dark : Brightness.light,
+    ),
+    home: Scaffold(body: child),
+  ));
+  await t.runAsync(() async {
+    for (final e in find.byType(Image).evaluate()) {
+      final image = (e.widget as Image).image;
+      if (image is AssetImage) await precacheImage(image, e);
+    }
+  });
+  await t.pump(const Duration(seconds: 1));
+  await t.pump(const Duration(seconds: 3));
+  if (shots) {
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile("shots/$name.png"));
+  }
+}
+
+Widget shell(DashboardMode mode, Widget page) {
+  c.curDashboardIndex.value = mode.index;
+  return Row(children: [
+    const SizedBox(width: 280, child: AppDrawer()),
+    Expanded(child: page),
+  ]);
+}
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    if (shots) await loadFonts();
+    Get.put(MyPrefService(), permanent: true);
+    Get.put(DioApiService(), permanent: true);
+    final app = Get.put(AppService(), permanent: true);
+    app.currentUser.value =
+        User(id: 1, name: "Test Admin", role: "admin", location: "All");
+    Get.put(AppRepo(), permanent: true);
+    c = Get.put(DashboardController(), permanent: true);
+    Get.put(AuthController(), permanent: true);
+
+    c.allStateLocations.value = [
+      StateLocation(id: 1, name: "Kano", code: "KN", isActive: true),
+      StateLocation(id: 2, name: "Kaduna", code: "KD", isActive: false),
+    ];
+    c.allLocation.value = [
+      for (final (i, n) in ["Sample Hospital", "Sample Clinic", "Sample Post"].indexed)
+        Location(
+          id: i + 1,
+          name: n,
+          lga: "Fagge",
+          state: "Kano",
+          code: "KN-00${i + 1}",
+          facilityType: i == 0 ? "Hospital" : "Clinic",
+        ),
+      Location(
+          id: 9,
+          name: "Sample Store",
+          lga: "Nassarawa",
+          state: "Kano",
+          facilityType: "Loading Point"),
+    ];
+    final people = [
+      for (var i = 1; i <= 8; i++)
+        User(
+          id: 10 + i,
+          name: "Sample Driver $i",
+          role: "driver",
+          phone: "0800000000$i",
+          email: "d$i@example.com",
+          location: "Kano",
+        ),
+    ];
+    c.allDrivers.value = people;
+    c.allCustomers.value = [app.currentUser.value, ...people];
+    c.allAdmins.value = [app.currentUser.value];
+    c.allVehicles.value = [
+      Vehicle(id: 1, name: "Sample Bus", regno: "KAN 123 XY", type: "Bus"),
+    ];
+    c.commodityTypesLoaded.value = true;
+    c.managedTypes.value = {
+      CommodityType.titleKey: [
+        CommodityType(1, "Family Planning (FP)"),
+        CommodityType(2, "Drug Revolving Fund (DRF)"),
+      ],
+    };
+    final day = DateTime.now().subtract(const Duration(hours: 5));
+    Delivery trip(int i, {DateTime? start, List<DateTime?> done = const []}) =>
+        Delivery(
+          id: i,
+          driverId: 10 + i,
+          driver: "Sample Driver $i",
+          truckno: "KAN 12$i XY",
+          waybill: "TBL/KN/12/26/010$i",
+          pickup: "Sample Store, Nassarawa, Kano",
+          stops: const [
+            "Sample Hospital, Fagge, Kano",
+            "Sample Clinic, Fagge, Kano",
+          ],
+          stopItems: [
+            [StopItem(type: "Family Planning (FP)", invoiceNo: "INV-1")],
+            [StopItem(type: "Family Planning (FP)", invoiceNo: "INV-2")],
+          ],
+          startDate: start,
+          stopsDate: done,
+          createdAt: day,
+        );
+    c.allCustomerDeliveries.value = [
+      trip(1),
+      trip(2, start: day),
+      trip(3, start: day, done: [day, null]),
+      trip(4, start: day, done: [day, day]),
+    ];
+    c.allDeliveries.value = c.allCustomerDeliveries.toList();
+  });
+
+  testWidgets("sign in", (t) async {
+    await show(t, "signin_desk", desk, const AuthScreen());
+    await show(t, "signin_phone", phone, const AuthScreen());
+    expect(find.text("Sign in"), findsWidgets);
+  });
+
+  testWidgets("control room", (t) async {
+    await show(t, "control_desk", desk,
+        shell(DashboardMode.dashboard, const DashboardScreen()));
+    await show(t, "control_desk_dark", desk,
+        shell(DashboardMode.dashboard, const DashboardScreen()),
+        dark: true);
+    await show(t, "control_phone", phone, const DashboardScreen());
+    expect(find.text("Waiting to start"), findsOneWidget);
+  });
+
+  testWidgets("menu", (t) async {
+    c.curDashboardIndex.value = DashboardMode.trips.index;
+    await show(t, "menu_phone", phone,
+        const Align(alignment: Alignment.topLeft, child: AppDrawer()));
+    await show(t, "menu_small", const Size(72, 900),
+        const AppDrawer(collapsed: true));
+  });
+
+  testWidgets("every master list opens", (t) async {
+    for (final m in MasterType.values) {
+      c.curMaster.value = m.index;
+      await show(t, "master_${m.name}", desk,
+          shell(DashboardMode.master, const MasterDataScreen()));
+      expect(find.text(m.goesTo), findsOneWidget);
+      expect(t.takeException(), isNull);
+    }
+    c.curMaster.value = MasterType.commodityTypes.index;
+    await show(t, "master_phone", phone, const MasterDataScreen());
+    await t.tap(find.text("Register"));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text("Enter a name first"), findsOneWidget);
+    await t.pump(const Duration(seconds: 10));
+    await t.pumpAndSettle();
+  });
+
+  testWidgets("every form opens", (t) async {
+    for (final title in [
+      "Facilities", "Loading Points", "Location", "Vehicles", "Drivers", "Users"
+    ]) {
+      await show(t, "form_$title", const Size(440, 900), AddResource(title));
+      expect(t.takeException(), isNull, reason: title);
+    }
+    await show(t, "form_driver_edit", const Size(440, 900),
+        AddResource<Slugger>("Drivers", obj: c.allDrivers.first));
+    expect(find.text("Reset PIN"), findsOneWidget);
+  });
+
+  testWidgets("trips", (t) async {
+    await show(
+      t,
+      "trips_desk",
+      desk,
+      shell(
+        DashboardMode.trips,
+        ResourceHistoryDesktopPage<Delivery>("Trips", c.allCustomerDeliveries),
+      ),
+    );
+    await show(
+      t,
+      "tickets_phone",
+      phone,
+      ListView(children: [
+        for (final d in c.allCustomerDeliveries) DeliveryInfo(d),
+      ]),
+    );
+    expect(find.text("ON THE ROAD"), findsNWidgets(2));
+    await show(t, "waybill_phone", const Size(412, 1500),
+        WaybillDetailPage(c.allCustomerDeliveries[2]));
+    await show(t, "driver_bar", const Size(300, 90),
+        Center(child: BottomNavBar()));
+  });
+
+  test("a record already registered is refused, but stays editable", () {
+    final f = c.allLocation.first;
+    String? facility(String name, {Slugger? obj}) => c.duplicateOf("Facilities",
+        name: name, lga: "Fagge", state: "Kano", obj: obj);
+    expect(facility(" sample hospital "), isNotNull);
+    expect(facility("Sample Hospital", obj: f), isNull);
+    expect(facility("Another"), isNull);
+    expect(c.duplicateOf("Vehicles", name: "x", regno: "kan-123-xy"), isNotNull);
+    expect(c.duplicateOf("Drivers", name: "x", phone: "+2348000000001"),
+        contains("Sample Driver 1"));
+  });
+
+  test("own types join the standard ones", () async {
+    expect(c.typeNames(CommodityType.vehicleKey), ["Bus", "Truck", "Pickup"]);
+    expect(await c.addType(CommodityType.vehicleKey, " truck "),
+        contains("already exists"));
+    expect(await c.addType(CommodityType.facilityKey, "Loading Point"), isNotNull);
+  });
+}

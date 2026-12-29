@@ -61,8 +61,8 @@ mixin _SheetAction<T extends StatefulWidget> on State<T> {
     return SingleChildScrollView(
       child: CurvedContainer(
         borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(12),
-          topRight: Radius.circular(12),
+          topLeft: Radius.circular(3),
+          topRight: Radius.circular(3),
         ),
         padding: EdgeInsets.fromLTRB(
           16,

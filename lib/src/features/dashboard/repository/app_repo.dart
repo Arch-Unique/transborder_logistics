@@ -209,6 +209,15 @@ class AppRepo extends GetxController {
     return res.statusCode!.isSuccess();
   }
 
+  /// The user signs in with 0000 again and has to choose a new PIN.
+  Future<bool> resetPin(int id) async {
+    final res = await apiService.post(
+      "${AppUrls.profileURL}/user/$id/reset-pin",
+      data: {},
+    );
+    return _check(res);
+  }
+
   Future<bool> deleteUser(int id) async {
     final uri = "${AppUrls.profileURL}/user/$id";
 
@@ -563,36 +572,37 @@ class AppRepo extends GetxController {
 
   /// Returns the saved commodity types, or null when they could not be loaded
   /// (so the caller can tell "none yet" apart from "backend unreachable").
-  Future<List<CommodityType>?> getCommodityTypes() async {
+  Future<Map<String, List<CommodityType>>?> getManagedTypes() async {
     try {
       final res = await apiService.get("${AppUrls.utilsURL}/appinfos?page=1&pageSize=0");
       if (!res.statusCode!.isSuccess()) return null;
       var data = res.data["data"];
       if (data is Map) data = data["data"];
       if (data is! List) return null;
-      return data
-          .whereType<Map>()
-          .where((e) => e["title"] == CommodityType.titleKey)
-          .map((e) => CommodityType(
-                (e["id"] as num).toInt(),
-                (e["stringValue"] ?? e["stringvalue"] ?? "").toString().trim(),
-              ))
-          .where((e) => e.name.isNotEmpty)
-          .toList();
+      final lists = <String, List<CommodityType>>{};
+      for (final e in data.whereType<Map>()) {
+        final name =
+            (e["stringValue"] ?? e["stringvalue"] ?? "").toString().trim();
+        if (name.isEmpty) continue;
+        lists
+            .putIfAbsent(e["title"].toString(), () => [])
+            .add(CommodityType((e["id"] as num).toInt(), name));
+      }
+      return lists;
     } catch (_) {
       return null;
     }
   }
 
-  Future<bool> addCommodityType(String name) async {
+  Future<bool> addManagedType(String key, String name) async {
     final res = await apiService.post(
       "${AppUrls.utilsURL}/appinfos",
-      data: {"title": CommodityType.titleKey, "stringValue": name},
+      data: {"title": key, "stringValue": name},
     );
     return _check(res);
   }
 
-  Future<bool> deleteCommodityType(int id) async {
+  Future<bool> deleteManagedType(int id) async {
     final res = await apiService.delete("${AppUrls.utilsURL}/appinfos/$id");
     return _check(res);
   }

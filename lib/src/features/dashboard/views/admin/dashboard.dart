@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:hugeicons/hugeicons.dart';
+import 'package:intl/intl.dart';
 import 'package:transborder_logistics/src/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/admin/dashboard_analytics.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/admin/drawer.dart';
@@ -24,35 +24,84 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   final controller = Get.find<DashboardController>();
 
-  double _tripRate() {
+  /// The four numbers a dispatcher acts on, each with what it means.
+  Widget _board() {
+    final trips = controller.allCustomerDeliveries;
+    final waiting =
+        trips.where((d) => d.hasNotStarted && d.isNotDelivered).length;
+    final moving = trips.where((d) => d.hasStarted && d.isNotDelivered).length;
     final now = DateTime.now();
-    final thisMonth = controller.allCustomerDeliveries
-        .where((d) => d.createdAt.month == now.month && d.createdAt.year == now.year)
-        .length;
-    final lastMonth = controller.allCustomerDeliveries
-        .where((d) => d.createdAt.month == now.month - 1 && d.createdAt.year == now.year)
-        .length;
-    if (lastMonth == 0) return thisMonth > 0 ? 100 : 0;
-    return ((thisMonth - lastMonth) / lastMonth * 100);
+    final delivered = trips.where((d) {
+      if (!d.isDelivered) return false;
+      final at = d.stopsDate.whereType<DateTime>().lastOrNull ?? d.createdAt;
+      return at.year == now.year && at.month == now.month;
+    }).length;
+    final free = controller.allAvailableDrivers.length;
+    final cells = [
+      (waiting, "Waiting to start", Brand.amber),
+      (moving, "On the road", Brand.sky),
+      (delivered, "Delivered this month", Brand.leaf),
+      (free, "Drivers free, of ${controller.allDrivers.length}", Brand.red),
+    ];
+    Widget cell((int, String, Color) c) => Container(
+          padding: const EdgeInsets.fromLTRB(18, 12, 12, 14),
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: c.$3, width: 5)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CodeText(c.$1.toCurrencyWS(), size: 44, color: Colors.white),
+              Text(c.$2,
+                  maxLines: 2,
+                  style:
+                      const TextStyle(fontSize: 14, color: Color(0xFFC3C8E6))),
+            ],
+          ),
+        );
+    return ClipPath(
+      clipper: ShapeBorderClipper(shape: Brand.shape(22)),
+      child: ColoredBox(
+        color: Brand.indigo,
+        child: CustomPaint(
+          painter: const HexWeave(Color(0x0CFFFFFF)),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: LayoutBuilder(builder: (context, box) {
+              final perRow = box.maxWidth > 700 ? 4 : 2;
+              return Wrap(
+                runSpacing: 14,
+                children: [
+                  for (final c in cells)
+                    SizedBox(width: box.maxWidth / perRow, child: cell(c)),
+                ],
+              );
+            }),
+          ),
+        ),
+      ),
+    );
   }
 
-  double _completionRate() {
-    final total = controller.allCustomerDeliveries.length;
-    if (total == 0) return 0;
-    final done = controller.allCustomerDeliveries.where((d) => d.isDelivered).length;
-    return done / total * 100;
-  }
-
-  double _driverUtilRate() {
-    final total = controller.allDrivers.length;
-    if (total == 0) return 0;
-    return controller.allUnavailableDrivers.length / total * 100;
-  }
+  Widget _stateFilter() => AppContainer('', [
+        CustomDropdown.city(
+          hint: 'Select state',
+          label: 'State',
+          selectedValue: controller.curLoc.value,
+          onChanged: (v) async => await controller.changeLocation(v ?? 'All'),
+          cities: [
+            'All',
+            ...controller.allActiveStateLocations.map((e) => e.name),
+          ],
+          hasBottomPadding: false,
+        ),
+      ]);
 
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      return Ui.width(context) > 600
+      return Ui.isBigScreen(context)
           ? _desktopVersion()
           : _mobileVersion();
     });
@@ -67,36 +116,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AppContainer('', [
-              CustomDropdown.city(
-                hint: 'Select Location',
-                label: 'Location',
-                selectedValue: controller.curLoc.value,
-                onChanged: (v) async => await controller.changeLocation(v ?? 'All'),
-                cities: ['All', ...controller.allActiveStateLocations.map((e) => e.name)],
-                hasBottomPadding: false,
-              ),
-            ]),
+            _stateFilter(),
             const SizedBox(height: 16),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 1.6,
-              children: [
-                _statCard(DashboardItem.trips, controller.allCustomerDeliveries.length, _tripRate()),
-                _statCard(DashboardItem.users, controller.allCustomers.length, 0),
-                _statCard(DashboardItem.drivers, controller.allDrivers.length, _driverUtilRate()),
-                _statCard(DashboardItem.location, controller.allLocation.length, 0),
-                _statCard(DashboardItem.vehicles, controller.allVehicles.length, 0),
-              ],
-            ),
+            _board(),
             const SizedBox(height: 16),
             const DashboardAnalytics(),
             const SizedBox(height: 16),
-            AppText.bold('Ongoing Trips', fontSize: 16),
+            AppText.bold('Open waybills', fontSize: 20),
             const SizedBox(height: 8),
             if (controller.allUndeliveredDeliveries.isEmpty)
               Center(
@@ -119,134 +145,69 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _desktopVersion() {
-    return CurvedContainer(
-      border: Border.all(color: AppColors.borderColor),
-      radius: 0,
-      child: Column(
-        children: [
-          AppDivider(),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                AppText.bold('Welcome to Transborder Logistics', fontSize: 22),
-                const Spacer(),
-                const NotificationBell(),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 260,
-                  child: AppContainer('', [
-                    CustomDropdown.city(
-                      hint: 'Select Location',
-                      label: 'Location',
-                      selectedValue: controller.curLoc.value,
-                      onChanged: (v) async => await controller.changeLocation(v ?? 'All'),
-                      cities: ['All', ...controller.allActiveStateLocations.map((e) => e.name)],
-                      hasBottomPadding: false,
-                    ),
-                  ]),
-                ),
-              ],
-            ),
-          ),
-          AppDivider(),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Row(
-              children: [
-                Expanded(child: _statCard(DashboardItem.trips, controller.allCustomerDeliveries.length, _tripRate(), flex: true)),
-                const SizedBox(width: 12),
-                Expanded(child: _statCard(DashboardItem.users, controller.allCustomers.length, _completionRate(), flex: true)),
-                const SizedBox(width: 12),
-                Expanded(child: _statCard(DashboardItem.drivers, controller.allDrivers.length, _driverUtilRate(), flex: true)),
-                const SizedBox(width: 12),
-                Expanded(child: _statCard(DashboardItem.location, controller.allLocation.length, 0, flex: true)),
-                const SizedBox(width: 12),
-                Expanded(child: _statCard(DashboardItem.vehicles, controller.allVehicles.length, 0, flex: true)),
-              ],
-            ),
-          ),
-          const DashboardAnalytics(),
-          AppDivider(),
-          Expanded(
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 380,
-                  child: ResourceHistoryPage<Delivery>(
-                    'Trips',
-                    controller.allUndeliveredDeliveries,
-                    hasDrawer: true,
-                    filters: [],
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: const DeliveryRouteMap(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _statCard(DashboardItem dit, int value, double rate, {bool flex = false}) {
-    final color = rate > 0
-        ? AppColors.green
-        : rate == 0
-            ? AppColors.yellow
-            : AppColors.primaryColor;
-
-    return CurvedContainer(
-      height: 90,
-      padding: const EdgeInsets.all(12),
-      border: Border.all(color: AppColors.borderColor),
-      radius: 12,
-      child: Column(
-        children: [
-          Row(
+    return ColoredBox(
+      color: AppColors.primaryColorBackground,
+      child: LayoutBuilder(builder: (context, box) => Obx(() {
+        // Short windows scroll instead of squeezing the list and the map.
+        final lower = (box.maxHeight - 480).clamp(460.0, 2000.0);
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(28, 20, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CircleIcon(
-                dit.icon,
-                radius: 10,
-                size: 14,
-                ic: AppColors.primaryColor,
-                bg: AppColors.primaryColor[50],
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText.bold('Control room', fontSize: 28),
+                        AppText.thin(
+                          DateFormat('EEEE d MMMM yyyy').format(DateTime.now()),
+                          fontSize: 14,
+                          color: AppColors.lightTextColor,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const NotificationBell(),
+                  const SizedBox(width: 12),
+                  SizedBox(width: 240, child: _stateFilter()),
+                ],
               ),
-              const SizedBox(width: 4),
-              Expanded(child: AppText.medium(dit.name, fontSize: 12)),
-              AppIcon(
-                rate > 0
-                    ? HugeIcons.strokeRoundedArrowUpRight01
-                    : rate == 0
-                        ? HugeIcons.strokeRoundedArrowLeftRight
-                        : HugeIcons.strokeRoundedArrowDownRight01,
-                color: color,
+              const SizedBox(height: 16),
+              _board(),
+              const SizedBox(height: 16),
+              const DashboardAnalytics(),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: lower,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: 400,
+                      child: ResourceHistoryPage<Delivery>(
+                        'Trips',
+                        controller.allUndeliveredDeliveries,
+                        hasDrawer: true,
+                        filters: [],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ClipPath(
+                        clipper: ShapeBorderClipper(shape: Brand.shape(22)),
+                        child: const DeliveryRouteMap(),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-          const Spacer(),
-          Row(
-            children: [
-              AppText.thin(value.toCurrencyWS(), fontSize: 18),
-              const Spacer(),
-              AppText.thin(
-                '${rate > 0 ? '+' : ''}${rate.toStringAsFixed(1)}%',
-                fontSize: 11,
-                color: color,
-              ),
-            ],
-          ),
-        ],
-      ),
+        );
+      })),
     );
   }
 }
-

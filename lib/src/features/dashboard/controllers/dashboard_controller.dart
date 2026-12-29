@@ -79,6 +79,9 @@ class DashboardController extends GetxController {
       items: [],
     );
     curMode.value = 0;
+    curMaster.value = 0;
+    managedTypes.clear();
+    commodityTypesLoaded.value = false;
   }
 
   // ── Commodity types ──────────────────────────────────────────────────────
@@ -93,58 +96,72 @@ class DashboardController extends GetxController {
     "IMPACT Project",
   ];
 
-  /// Saved types, with ids so they can be removed.
-  RxList<CommodityType> savedCommodityTypes = <CommodityType>[].obs;
+  /// Always offered, because existing records use them. Commodity types have
+  /// no fixed ones: their list is wholly the user's.
+  static const standardTypes = {
+    CommodityType.facilityKey: ["Hospital", "Clinic", "Warehouse"],
+    CommodityType.vehicleKey: ["Bus", "Truck", "Pickup"],
+    CommodityType.deliveryKey: ["Last Mile Delivery (LMD)", "Proxy Delivery"],
+  };
 
-  /// False when the saved list could not be loaded (backend not ready/offline).
+  /// The names saved by the users, by list, with ids so they can be removed.
+  final RxMap<String, List<CommodityType>> managedTypes =
+      <String, List<CommodityType>>{}.obs;
+
+  /// False when the saved lists could not be loaded.
   RxBool commodityTypesLoaded = false.obs;
 
-  /// What the trip and VAR forms offer.
-  List<String> get commodityTypeNames {
-    if (!commodityTypesLoaded.value) return List.of(defaultCommodityTypes);
+  /// Which kind of record is open in Master data.
+  RxInt curMaster = 0.obs;
+
+  List<CommodityType> savedTypes(String key) => managedTypes[key] ?? const [];
+
+  /// What the forms offer for one list.
+  List<String> typeNames(String key) {
+    final loaded = commodityTypesLoaded.value;
+    final names = key == CommodityType.titleKey
+        ? (loaded ? <String>[] : defaultCommodityTypes)
+        : standardTypes[key]!;
     final seen = <String>{};
-    return savedCommodityTypes
-        .map((e) => e.name)
+    return [...names, ...savedTypes(key).map((e) => e.name)]
         .where((n) => seen.add(n.toLowerCase()))
         .toList();
   }
 
+  List<String> get commodityTypeNames => typeNames(CommodityType.titleKey);
+
   Future<void> fetchCommodityTypes() async {
-    final c = await appRepo.getCommodityTypes();
-    if (c == null) {
-      commodityTypesLoaded.value = false;
-      return;
-    }
-    if (c.isEmpty) {
+    var lists = await appRepo.getManagedTypes();
+    if (lists != null && !lists.containsKey(CommodityType.titleKey)) {
       // First run: seed the previous fixed list so nobody loses their options.
       // From here on they are ordinary, removable entries.
       for (final n in defaultCommodityTypes) {
         try {
-          await appRepo.addCommodityType(n);
+          await appRepo.addManagedType(CommodityType.titleKey, n);
         } catch (_) {}
       }
-      final again = await appRepo.getCommodityTypes();
-      if (again == null) {
-        commodityTypesLoaded.value = false;
-        return;
-      }
-      savedCommodityTypes.value = again;
-    } else {
-      savedCommodityTypes.value = c;
+      lists = await appRepo.getManagedTypes();
     }
-    commodityTypesLoaded.value = true;
+    if (lists != null) managedTypes.value = lists;
+    commodityTypesLoaded.value = lists != null;
   }
 
   /// Returns an error message, or null on success.
-  Future<String?> addCommodityType(String raw) async {
+  Future<String?> addType(String key, String raw) async {
     final name = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (name.isEmpty) return "Enter a commodity type";
-    if (name.length > 120) return "Commodity type is too long";
-    if (commodityTypeNames.any((e) => e.toLowerCase() == name.toLowerCase())) {
+    if (name.isEmpty) return "Enter a name first";
+    // Facility, vehicle and delivery types are stored on the record itself.
+    final limit = key == CommodityType.titleKey ? 120 : 60;
+    if (name.length > limit) return "Keep it under $limit letters";
+    final same = name.toLowerCase();
+    if (key == CommodityType.facilityKey && same == "loading point") {
+      return "Loading points have their own list in Master data";
+    }
+    if (typeNames(key).any((e) => e.toLowerCase() == same)) {
       return "\"$name\" already exists";
     }
     try {
-      await appRepo.addCommodityType(name);
+      await appRepo.addManagedType(key, name);
       await fetchCommodityTypes();
       if (!commodityTypesLoaded.value) {
         return "Saved, but the list could not be refreshed. Pull to refresh.";
@@ -155,14 +172,86 @@ class DashboardController extends GetxController {
     }
   }
 
-  Future<String?> removeCommodityType(CommodityType t) async {
+  Future<String?> removeType(String key, CommodityType t) async {
     try {
-      await appRepo.deleteCommodityType(t.id);
-      savedCommodityTypes.removeWhere((e) => e.id == t.id);
+      await appRepo.deleteManagedType(t.id);
+      managedTypes[key] = savedTypes(key).where((e) => e.id != t.id).toList();
       return null;
     } catch (e) {
       return e.toString();
     }
+  }
+
+  /// The state a new record starts with.
+  String get defaultState {
+    if (curLoc.value != "All" && curLoc.value.isNotEmpty) return curLoc.value;
+    final names = allActiveStateLocations.map((e) => e.name).toList();
+    return names.contains("Kano") ? "Kano" : names.firstOrNull ?? "Kano";
+  }
+
+  /// Why this record can't be saved because it is already registered, or null.
+  /// [obj] is the record being edited; it may keep its own values.
+  String? duplicateOf(
+    String title, {
+    required String name,
+    String email = "",
+    String phone = "",
+    String lga = "",
+    String state = "",
+    String regno = "",
+    Slugger? obj,
+  }) {
+    String n(String? v) => (v ?? "").trim().toLowerCase();
+    String tight(String? v) => n(v).replaceAll(RegExp(r'[^a-z0-9]'), '');
+    // 0803… and +234803… are the same phone.
+    String digits(String? v) {
+      final d = (v ?? "").replaceAll(RegExp(r'\D'), '');
+      return d.length > 10 ? d.substring(d.length - 10) : d;
+    }
+
+    switch (title.toLowerCase()) {
+      case "facilities" || "loading points":
+        // An old double entry must stay editable, so only a changed name counts.
+        if (obj is Location &&
+            n(obj.name) == n(name) &&
+            n(obj.lga) == n(lga) &&
+            n(obj.state) == n(state)) {
+          return null;
+        }
+        final id = obj is Location ? obj.id : 0;
+        final hit = allLocation.any((e) =>
+            e.id != id &&
+            n(e.name) == n(name) &&
+            n(e.lga) == n(lga) &&
+            n(e.state) == n(state));
+        return hit ? "${name.trim()} is already registered in $lga" : null;
+      case "vehicles":
+        if (obj is Vehicle && tight(obj.regno) == tight(regno)) return null;
+        final id = obj is Vehicle ? obj.id : 0;
+        final hit = allVehicles
+            .any((e) => e.id != id && tight(e.regno) == tight(regno));
+        return hit ? "${regno.trim()} is already registered" : null;
+      case "location":
+        final id = obj is StateLocation ? obj.id : 0;
+        final hit =
+            allStateLocations.any((e) => e.id != id && n(e.name) == n(name));
+        return hit ? "${name.trim()} is already registered" : null;
+      case "users" || "drivers":
+        if (obj is User &&
+            digits(obj.phone) == digits(phone) &&
+            n(obj.email) == n(email)) {
+          return null;
+        }
+        final id = obj is User ? obj.id : 0;
+        final hit = allCustomers.firstWhereOrNull((e) =>
+            e.id != id &&
+            ((digits(phone).isNotEmpty && digits(e.phone) == digits(phone)) ||
+                (n(email).isNotEmpty && n(e.email) == n(email))));
+        return hit == null
+            ? null
+            : "That phone or email already belongs to ${hit.name}";
+    }
+    return null;
   }
 
   /// Loads everything the admin screens need. One failing list does not stop
@@ -216,12 +305,10 @@ class DashboardController extends GetxController {
         .toList();
   }
 
+  /// Everything that is not a loading point, so own facility types count too.
   List<Location> get allFacilities {
     return allLocation
-        .where(
-          (loc) =>
-              loc.facilityType == "Hospital" || loc.facilityType == "Clinic",
-        )
+        .where((loc) => loc.facilityType != "Loading Point")
         .toList();
   }
 

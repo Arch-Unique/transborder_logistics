@@ -67,7 +67,7 @@ class CustomDropdown<T> extends StatelessWidget {
       isScrollControlled: true,
       backgroundColor: AppColors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(3)),
       ),
       builder: (context) => _SearchBottomSheet<T>(
         items: items,
@@ -106,7 +106,7 @@ class CustomDropdown<T> extends StatelessWidget {
                     onTap: isEnabled
                         ? () => _showSearchBottomSheet(context)
                         : null,
-                    borderRadius: BorderRadius.circular(48),
+                    borderRadius: BorderRadius.circular(3),
                     child: Container(
                       padding: EdgeInsets.symmetric(vertical: 0, horizontal: 0),
                       child: Row(
@@ -491,15 +491,15 @@ class _SearchBottomSheetState<T> extends State<_SearchBottomSheet<T>> {
                 filled: true,
                 fillColor: AppColors.transparent,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(48),
+                  borderRadius: BorderRadius.circular(3),
                   borderSide: BorderSide(color: AppColors.borderColor),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(48),
+                  borderRadius: BorderRadius.circular(3),
                   borderSide: BorderSide(color: AppColors.borderColor),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(48),
+                  borderRadius: BorderRadius.circular(3),
                   borderSide: BorderSide(color: AppColors.borderColor),
                 ),
                 contentPadding: EdgeInsets.symmetric(
@@ -630,7 +630,7 @@ class _SearchBottomSheetState<T> extends State<_SearchBottomSheet<T>> {
                     backgroundColor: AppColors.textColor,
                     padding: EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(48),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                   ),
                   child: Text(

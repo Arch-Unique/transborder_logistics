@@ -4,6 +4,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:transborder_logistics/src/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/admin/dashboard.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/admin/drawer.dart';
+import 'package:transborder_logistics/src/features/dashboard/views/admin/master_data.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/admin/resource_history.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/admin/tracking_screen.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/shared.dart';
@@ -51,9 +52,10 @@ class _AdminExplorerState extends State<AdminExplorer> {
               drawer: AppDrawer(),
               appBar: backAppBar(
                 titleWidget: Obx(() {
-                  return AppText.medium(
-                    controller.curResourceHistory.value.title,
-                    fontSize: 16,
+                  final title = controller.curResourceHistory.value.title;
+                  return AppText.bold(
+                    title == "Dashboard" ? "Control room" : title,
+                    fontSize: 19,
                     color: AppColors.textColor,
                   );
                 }),
@@ -74,8 +76,8 @@ class _AdminExplorerState extends State<AdminExplorer> {
                 trailing: [
                   const NotificationBell(),
                   Obx(() {
-                    return controller.curResourceHistory.value.title ==
-                                "Dashboard" 
+                    return const ["Dashboard", "Master Data"].contains(
+                            controller.curResourceHistory.value.title)
                         ? SizedBox()
                         : InkWell(
                             onTap: () async {
@@ -91,6 +93,10 @@ class _AdminExplorerState extends State<AdminExplorer> {
                           );
                   }),
                   Obx(() {
+                    if (controller.curResourceHistory.value.title ==
+                        DashboardMode.master.name) {
+                      return const SizedBox();
+                    }
                     return controller.curResourceHistory.value.title ==
                                 "Dashboard"
                         ? InkWell(
@@ -136,6 +142,8 @@ class _AdminExplorerState extends State<AdminExplorer> {
                     ? const DashboardScreen()
                     : title == "Tracking"
                     ? const TrackingScreen()
+                    : title == DashboardMode.master.name
+                    ? const MasterDataScreen()
                     : ResourceHistoryPage(
                         title,
                         controller.curResourceHistory.value.items,
@@ -189,7 +197,7 @@ class _AdminExplorerState extends State<AdminExplorer> {
         children: [
           Obx(() {
             final collapsed = controller.isSidebarCollapsed.value;
-            final fullWidth = Ui.width(context) / 5;
+            final fullWidth = (Ui.width(context) / 5).clamp(210.0, 280.0);
             return Stack(
               clipBehavior: Clip.none,
               children: [
@@ -207,16 +215,10 @@ class _AdminExplorerState extends State<AdminExplorer> {
                     child: Container(
                       width: 28, height: 28,
                       decoration: BoxDecoration(
-                        color: AppColors.primaryColor,
+                        color: Brand.indigoDeep,
                         shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.white, width: 2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.25),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                        border: Border.all(
+                            color: const Color(0xFF3B4588), width: 1.5),
                       ),
                       child: Center(
                         child: AnimatedRotation(
@@ -225,7 +227,7 @@ class _AdminExplorerState extends State<AdminExplorer> {
                           child: AppIcon(
                             HugeIcons.strokeRoundedArrowLeft02,
                             size: 15,
-                            color: AppColors.white,
+                            color: Colors.white,
                           ),
                         ),
                       ),
@@ -245,6 +247,8 @@ class _AdminExplorerState extends State<AdminExplorer> {
                   ? const DashboardScreen()
                   : title == "Tracking"
                   ? const TrackingScreen()
+                  : title == DashboardMode.master.name
+                  ? const MasterDataScreen()
                   : ResourceHistoryDesktopPage(
                       controller.curResourceHistory.value.title,
                       controller.curResourceHistory.value.items,

@@ -66,7 +66,9 @@ enum DashboardMode {
   facilities("Facilities",HugeIcons.strokeRoundedBuilding05,["All"]),
   pickups("Loading Points",HugeIcons.strokeRoundedShippingLoading,["All"]),
   location("Location",HugeIcons.strokeRoundedLocation05,["All"]),
-  varRecords("VAR Records",HugeIcons.strokeRoundedDocumentCode,["All","Pending","Trip Ended","Closed"]);
+  varRecords("VAR Records",HugeIcons.strokeRoundedDocumentCode,["All","Pending","Trip Ended","Closed"]),
+  // Last, so the index of the others stays the same.
+  master("Master Data",HugeIcons.strokeRoundedDatabase01,["All"]);
   
 
   final String name;

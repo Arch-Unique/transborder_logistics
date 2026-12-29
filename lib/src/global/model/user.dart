@@ -323,10 +323,13 @@ class StopItem {
   }
 }
 
-/// A user-managed commodity type, stored as one `appinfos` row
-/// (title = [titleKey], stringValue = the type's name).
+/// A name managed by the users, stored as one `appinfos` row: title says which
+/// list it belongs to (one of the keys below), stringValue is the name.
 class CommodityType {
   static const titleKey = "commodity_type";
+  static const facilityKey = "facility_type";
+  static const vehicleKey = "vehicle_type";
+  static const deliveryKey = "delivery_type";
   final int id;
   final String name;
   CommodityType(this.id, this.name);

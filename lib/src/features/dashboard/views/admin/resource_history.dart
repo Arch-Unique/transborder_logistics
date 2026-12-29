@@ -162,7 +162,7 @@ class _ResourceHistoryPageState<T extends Slugger>
                       e,
                       fontSize: 14,
                       color: e == curFilter.value
-                          ? AppColors.white
+                          ? Colors.white
                           : AppColors.lightTextColor,
                     ),
                   );
@@ -199,7 +199,7 @@ class _ResourceHistoryPageState<T extends Slugger>
                     height: 72,
                     decoration: BoxDecoration(
                       color: AppColors.surfaceColor,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                   ),
                 ),
@@ -401,7 +401,7 @@ class _ResourceHistoryDesktopPageState<T extends Slugger>
   Row tableHeader() {
     return Row(
       children: [
-        AppText.medium(widget.title, fontSize: 18),
+        AppText.bold(widget.title, fontSize: 24),
         Spacer(),
         CurvedContainer(
           border: Border.all(color: AppColors.borderColor),
@@ -499,13 +499,13 @@ class _ResourceHistoryDesktopPageState<T extends Slugger>
                 AppIcon(
                   HugeIcons.strokeRoundedAdd01,
                   size: 16,
-                  color: AppColors.white,
+                  color: Colors.white,
                 ),
                 Ui.boxWidth(8),
                 AppText.medium(
                   "Add ${widget.title}",
                   fontSize: 14,
-                  color: AppColors.white,
+                  color: Colors.white,
                 ),
               ],
             ),
@@ -524,7 +524,7 @@ class _ResourceHistoryDesktopPageState<T extends Slugger>
                   onTap: () {
                     controller.currentModelIndex.value = 0;
                   },
-                  child: AppText.medium(widget.title, fontSize: 18),
+                  child: AppText.bold(widget.title, fontSize: 24),
                 ),
                 AppText.medium(
                   "  > ",
@@ -578,13 +578,13 @@ class _ResourceHistoryDesktopPageState<T extends Slugger>
                         AppIcon(
                           HugeIcons.strokeRoundedDelete02,
                           size: 16,
-                          color: AppColors.white,
+                          color: Colors.white,
                         ),
                         Ui.boxWidth(8),
                         AppText.medium(
                           "Delete",
                           fontSize: 14,
-                          color: AppColors.white,
+                          color: Colors.white,
                         ),
                       ],
                     ),
@@ -613,12 +613,6 @@ class ResourceHistoryRowItem extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(8),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.only(
-          topRight: isHeader ? Radius.circular(12) : Radius.zero,
-          bottomRight: isFooter ? Radius.circular(12) : Radius.zero,
-          topLeft: isHeader ? Radius.circular(12) : Radius.zero,
-          bottomLeft: isFooter ? Radius.circular(12) : Radius.zero,
-        ),
         border: Border(
           top: isFooter
               ? BorderSide(color: AppColors.borderColor)
@@ -627,7 +621,7 @@ class ResourceHistoryRowItem extends StatelessWidget {
               ? BorderSide.none
               : BorderSide(color: AppColors.borderColor),
         ),
-        color: isHeader ? AppColors.surfaceColor : AppColors.primaryColorBackground,
+        color: isHeader ? Brand.indigo : AppColors.primaryColorBackground,
       ),
       child: isFooter
           ? footer
@@ -775,10 +769,10 @@ class ResourceHistoryTable<T extends Slugger> extends StatelessWidget {
         ResourceHistoryRowItem(
           isHeader: true,
           children: List.generate(title.length, (i) {
-            return AppText.medium(
+            return AppText.bold(
               title[i],
               fontSize: 14,
-              color: AppColors.lightTextColor,
+              color: const Color(0xFFE6E8F7),
               alignment: TextAlign.center,
               maxlines: 2,
             );

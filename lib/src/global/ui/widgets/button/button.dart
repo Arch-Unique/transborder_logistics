@@ -104,9 +104,9 @@ class _AppButtonState extends State<AppButton> {
       elevation: 0,
       shape: widget.isCircle
           ? const CircleBorder()
-          : RoundedRectangleBorder(
-              borderRadius: Ui.circularRadius(32),
-              side: widget.hasBorder
+          : Brand.shape(
+              12,
+              widget.hasBorder
                   ? BorderSide(color: widget.borderColor!)
                   : BorderSide.none,
             ),
@@ -160,7 +160,7 @@ class _AppButtonState extends State<AppButton> {
                               ? widget.borderColor!
                               : widget.color == AppColors.white
                                   ? AppColors.primaryColor
-                                  : AppColors.white,
+                                  : Colors.white,
                         )
                     : const LoadingIndicator(),
               )),
