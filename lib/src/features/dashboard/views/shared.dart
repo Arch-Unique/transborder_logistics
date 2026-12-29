@@ -30,225 +30,142 @@ import 'package:transborder_logistics/src/features/dashboard/views/driver/var_fo
 import '../../../global/model/barrel.dart';
 import 'package:transborder_logistics/src/features/dashboard/models/var_data.dart';
 
+/// A trip, as the slip of paper it is.
 class DeliveryInfo extends StatelessWidget {
   const DeliveryInfo(this.delivery, {super.key});
   final Delivery delivery;
 
-  Color get _statusColor {
-    if (delivery.isCanceled) return AppColors.primaryColor;
-    if (delivery.isDelivered) return AppColors.green;
-    if (delivery.hasStarted) return AppColors.accentColor;
-    return AppColors.yellow;
-  }
+  static const _shown = 3;
 
-  String get _statusLabel {
+  String get _status {
     if (delivery.isCanceled) return 'Cancelled';
     if (delivery.isDelivered) return 'Completed';
-    if (delivery.hasStarted && delivery.isNotDelivered) return 'In Progress';
-    return 'New';
+    if (delivery.hasStarted) return 'On the road';
+    return 'Not started';
   }
 
-  dynamic get _statusIcon {
-    if (delivery.isCanceled) return HugeIcons.strokeRoundedCancelCircle;
-    if (delivery.isDelivered) return HugeIcons.strokeRoundedCheckmarkCircle02;
-    if (delivery.hasStarted) return HugeIcons.strokeRoundedTruck;
-    return HugeIcons.strokeRoundedAlertCircle;
+  Color get _color {
+    if (delivery.isCanceled) return Brand.red;
+    if (delivery.isDelivered) return const Color(0xFF0E7A52);
+    if (delivery.hasStarted) return Brand.blue;
+    return const Color(0xFF9A6200);
   }
+
+  bool _done(int stop) =>
+      !Delivery.nv.contains(delivery.stopsDate.elementAtOrNull(stop));
 
   @override
   Widget build(BuildContext context) {
-    return CurvedContainer(
-      border: Border.all(color: AppColors.borderColor),
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      onPressed: () => Get.to(WaybillDetailPage(delivery)),
-      radius: 14,
-      child: Column(
-        children: [
-          // Header row
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: _statusColor.withOpacity(0.07),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: _statusColor.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: AppIcon(_statusIcon, color: _statusColor, size: 16),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppText.bold('#${delivery.waybill}', fontSize: 13),
-                      if (delivery.allCommodityTypes.isNotEmpty)
-                        AppText.thin(
-                          delivery.allCommodityTypes.join(", "),
-                          fontSize: 10,
-                          color: AppColors.lightTextColor,
-                          maxlines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: _statusColor.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6, height: 6,
-                        decoration: BoxDecoration(color: _statusColor, shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 4),
-                      AppText.medium(_statusLabel, fontSize: 11, color: _statusColor),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Route row
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Column(
-                  children: [
-                    Container(
-                      width: 8, height: 8,
-                      decoration: BoxDecoration(
-                        color: AppColors.green,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.green.withOpacity(0.3), width: 2),
-                      ),
-                    ),
-                    Container(width: 1.5, height: 20, color: AppColors.borderColor),
-                    Container(
-                      width: 8, height: 8,
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryColor,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.primaryColor.withOpacity(0.3), width: 2),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppText.thin(delivery.pickup ?? 'N/A', fontSize: 12, maxlines: 1, overflow: TextOverflow.ellipsis),
-                      const SizedBox(height: 12),
-                      AppText.thin(
-                        delivery.stops.isNotEmpty ? delivery.stops.last : 'N/A',
-                        fontSize: 12,
-                        maxlines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Progress bar (only for active/started trips)
-          if (delivery.hasStarted && delivery.isNotDelivered)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final stops = delivery.stops;
+    final moving = delivery.hasStarted && delivery.isNotDelivered;
+    // The lorry stands at the last place it is known to have been.
+    final last = moving ? List.generate(stops.length, _done).lastIndexOf(true) : -2;
+    final shown = stops.length > _shown ? _shown : stops.length;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: InkWell(
+        onTap: () => Get.to(WaybillDetailPage(delivery)),
+        child: PaperTicket(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      AppIcon(HugeIcons.strokeRoundedRoute03, size: 11, color: AppColors.accentColor),
-                      const SizedBox(width: 4),
-                      AppText.thin('In transit', fontSize: 10, color: AppColors.accentColor),
-                      const Spacer(),
-                      AppText.thin(
-                        delivery.start.isNotEmpty ? 'Started ${delivery.start.split(' ').first}' : '',
-                        fontSize: 10, color: AppColors.lightTextColor),
-                    ],
+                  Expanded(
+                    child: CodeText(delivery.waybill,
+                        size: 21, color: Brand.ink),
                   ),
-                  const SizedBox(height: 4),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: 0.5,
-                      backgroundColor: AppColors.borderColor,
-                      valueColor: AlwaysStoppedAnimation<Color>(AppColors.accentColor),
-                      minHeight: 4,
+                  const SizedBox(width: 8),
+                  Stamp(_status, _color),
+                ],
+              ),
+              Text(
+                [
+                  "Issued ${delivery.created.split(' ').first}",
+                  if (delivery.allCommodityTypes.isNotEmpty)
+                    delivery.allCommodityTypes.join(", "),
+                ].join(" · "),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: Brand.inkSoft),
+              ),
+              const SizedBox(height: 8),
+              _place(delivery.pickup ?? "No loading point",
+                  start: true,
+                  passed: delivery.hasStarted || delivery.isDelivered,
+                  here: last == -1),
+              for (var i = 0; i < shown; i++)
+                _place(stops[i],
+                    passed: _done(i),
+                    here: last == i,
+                    end: i == stops.length - 1),
+              if (stops.length > shown)
+                _place(
+                    "${stops.length - shown} more ${stops.length - shown == 1 ? "stop" : "stops"}",
+                    here: last >= shown,
+                    end: true),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Divider(height: 1, color: Color(0xFFCFC5AC)),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      delivery.driver ?? "No driver",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: Brand.ink,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: CodeText(delivery.truckno ?? "No vehicle",
+                          size: 16, color: Brand.blue),
                     ),
                   ),
                 ],
               ),
-            ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
-          // Footer row
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: AppColors.borderColor)),
-            ),
-            child: Row(
-              children: [
-                AppIcon(HugeIcons.strokeRoundedContainerTruck01, size: 13, color: AppColors.lightTextColor),
-                const SizedBox(width: 4),
-                AppText.thin(delivery.truckno ?? 'N/A', fontSize: 11, color: AppColors.lightTextColor),
-                const SizedBox(width: 12),
-                AppIcon(HugeIcons.strokeRoundedUser, size: 13, color: AppColors.lightTextColor),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: AppText.thin(
-                    delivery.driver ?? 'N/A',
-                    fontSize: 11,
-                    color: AppColors.lightTextColor,
-                    maxlines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+  Widget _place(
+    String name, {
+    bool start = false,
+    bool end = false,
+    bool passed = false,
+    bool here = false,
+  }) {
+    return SizedBox(
+      height: 32,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RoadStop(start: start, end: end, passed: passed, here: here),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: here ? FontWeight.w600 : FontWeight.w400,
+                  color: Brand.ink,
                 ),
-                // Status pill
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: (delivery.isCanceled
-                        ? AppColors.primaryColor
-                        : delivery.isDelivered
-                            ? AppColors.green
-                            : delivery.hasStarted
-                                ? AppColors.accentColor
-                                : AppColors.yellow).withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: AppText.medium(
-                    delivery.isCanceled ? 'Cancelled' :
-                    delivery.isDelivered ? 'Completed' :
-                    delivery.hasStarted ? 'In Transit' : 'New',
-                    fontSize: 10,
-                    color: delivery.isCanceled
-                        ? AppColors.primaryColor
-                        : delivery.isDelivered
-                            ? AppColors.green
-                            : delivery.hasStarted
-                                ? AppColors.accentColor
-                                : AppColors.yellow,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],
@@ -256,7 +173,6 @@ class DeliveryInfo extends StatelessWidget {
     );
   }
 }
-
 
 class DriverInfo extends StatelessWidget {
   const DriverInfo(this.user, {super.key});
@@ -479,7 +395,7 @@ class VarRecordInfo extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         decoration: BoxDecoration(
           color: AppColors.primaryColorBackground,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(3),
           border: Border.all(color: AppColors.borderColor),
         ),
         child: Column(
@@ -489,7 +405,7 @@ class VarRecordInfo extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: _statusColor.withOpacity(0.07),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
               ),
               child: Row(
                 children: [
@@ -497,7 +413,7 @@ class VarRecordInfo extends StatelessWidget {
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
                       color: _statusColor.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                     child: AppIcon(HugeIcons.strokeRoundedDocumentCode,
                         size: 14, color: _statusColor),
@@ -521,7 +437,7 @@ class VarRecordInfo extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: _statusColor.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Container(width: 5, height: 5,
@@ -625,27 +541,7 @@ class DriverStatusChip extends StatelessWidget {
   final String status;
 
   @override
-  Widget build(BuildContext context) {
-    final isAvailable = status.toLowerCase() == 'available';
-    final color = isAvailable ? AppColors.green : AppColors.primaryColor;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 6, height: 6,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: 4),
-          AppText.medium(status, fontSize: 11, color: color),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Center(child: Stamp.status(status));
 }
 
 class VarRecordStatusChip extends StatelessWidget {
@@ -653,23 +549,7 @@ class VarRecordStatusChip extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) {
-    return AppChip(
-      title.toLowerCase() == "trip_ended" ? "trip ended" : title.toLowerCase(),
-      bgColors: [
-        AppColors.borderColor.withValues(alpha: 0.2), // pending
-        Color(0xFFFFF4E5), // trip_ended
-        Color(0xFFE6FBEC), // closed
-      ],
-      titles: ["pending", "trip ended", "closed"],
-      titleColors: [AppColors.textColor, Color(0xFFFF9800), Color(0xFF00D743)],
-      icons: [
-        HugeIcons.strokeRoundedClock01,
-        HugeIcons.strokeRoundedContainerTruck01,
-        HugeIcons.strokeRoundedCheckmarkCircle01,
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Center(child: Stamp.status(title));
 }
 
 class WaybillStatusChip extends StatelessWidget {
@@ -677,9 +557,7 @@ class WaybillStatusChip extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) {
-    return AppChip(title);
-  }
+  Widget build(BuildContext context) => Center(child: Stamp.status(title));
 }
 
 class AppChip extends StatelessWidget {
@@ -846,7 +724,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
     );
 
     return SinglePageScaffold(
-      title: '#${delivery.waybill}',
+      title: delivery.waybill,
       child: SingleChildScrollView(
         child: Center(
           child: ConstrainedBox(
@@ -892,8 +770,8 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
     return Container(
       margin: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.primaryColorBackground,
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.paper,
+        borderRadius: BorderRadius.circular(3),
         border: Border.all(color: AppColors.borderColor),
         boxShadow: [
           BoxShadow(
@@ -904,7 +782,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(3),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -932,44 +810,43 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
 
   Widget _buildWaybillHeader(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      color: AppColors.primaryColor,
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: AppIcon(HugeIcons.strokeRoundedContainerTruck01,
-                color: Colors.white, size: 22),
+      color: Brand.indigo,
+      child: CustomPaint(
+        painter: const HexWeave(Color(0x0FFFFFFF)),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Row(
+            children: [
+              Image.asset(Assets.mark, height: 46),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppText.bold('Transborder Logistics',
+                        fontSize: 19, color: Colors.white),
+                    AppText.thin('Precise. Progressive. People.',
+                        fontSize: 13, color: const Color(0xFFC3C8E6)),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(5),
+                color: Colors.white,
+                child: QrImageView(
+                  data: delivery.waybill,
+                  size: 58,
+                  padding: EdgeInsets.zero,
+                  eyeStyle: const QrEyeStyle(
+                      eyeShape: QrEyeShape.square, color: Brand.indigoDeep),
+                  dataModuleStyle: const QrDataModuleStyle(
+                      dataModuleShape: QrDataModuleShape.square,
+                      color: Brand.indigoDeep),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppText.bold('Transborder Logistics',
-                    fontSize: 16, color: Colors.white),
-                AppText.thin('Precise. Progressive. People.',
-                    fontSize: 11, color: Colors.white.withOpacity(0.8)),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: QrImageView(
-              data: delivery.waybill,
-              size: 52,
-              foregroundColor: AppColors.primaryColor,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -979,45 +856,30 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
   Widget _buildWaybillId(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      color: AppColors.surfaceColor,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppText.bold('#${delivery.waybill}',
-                    fontSize: 18),
-                const SizedBox(height: 3),
-                AppText.thin(
+          // The number is what people read out, so it is never cut off.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: CodeText(delivery.waybill,
+                size: 32, color: AppColors.textColor),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: AppText.thin(
                   '${delivery.allCommodityTypes.isNotEmpty ? delivery.allCommodityTypes.join(", ") : "General Cargo"}'
                   ' · Issued ${delivery.created.split(' ').first}',
-                  fontSize: 11,
+                  fontSize: 13,
                   color: AppColors.lightTextColor,
                 ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: _statusColor.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: _statusColor.withOpacity(0.3)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 7, height: 7,
-                  decoration: BoxDecoration(
-                      color: _statusColor, shape: BoxShape.circle),
-                ),
-                const SizedBox(width: 6),
-                AppText.medium(_statusLabel,
-                    fontSize: 12, color: _statusColor),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              Stamp.status(_statusLabel, size: 15),
+            ],
           ),
         ],
       ),
@@ -1032,7 +894,6 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      color: AppColors.surfaceColor,
       child: Row(
         children: List.generate(steps.length * 2 - 1, (i) {
           if (i.isOdd) {
@@ -1057,14 +918,14 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
                   color: isDone
                       ? AppColors.primaryColor
                       : isActive
-                          ? const Color(0xFF2196F3)
+                          ? Brand.blue
                           : AppColors.surfaceColor,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: isDone
                         ? AppColors.primaryColor
                         : isActive
-                            ? const Color(0xFF2196F3)
+                            ? Brand.blue
                             : AppColors.borderColor,
                     width: 2,
                   ),
@@ -1326,7 +1187,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
                 if (picture != null && !Delivery.nv.contains(picture)) ...[
                   const SizedBox(height: 8),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(3),
                     child: Image.network(
                       '${AppUrls.baseURL}/upload/upload/$picture',
                       height: 120,
@@ -1340,7 +1201,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
                   Container(
                     decoration: BoxDecoration(
                       border: Border.all(color: AppColors.borderColor),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                     padding: const EdgeInsets.all(4),
                     child: Image.network(
@@ -1392,7 +1253,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
                               ),
                               decoration: BoxDecoration(
                                 color: AppColors.primaryColor.withOpacity(0.08),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(3),
                               ),
                               child: AppText.medium(
                                 it.type.isEmpty ? "Unspecified" : it.type,
@@ -1423,7 +1284,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: AppColors.primaryColor.withOpacity(0.08),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(3),
               ),
               child: AppText.medium(delivery.allCommodityTypes.join(", "),
                   fontSize: 12, color: AppColors.primaryColor),
@@ -1438,7 +1299,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 0),
       decoration: BoxDecoration(
         border: Border.all(color: AppColors.borderColor),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(3),
       ),
       child: Column(
         children: [
@@ -1540,7 +1401,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         border: Border.all(color: AppColors.borderColor),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(3),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1699,7 +1560,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
               : isDestructive
                   ? AppColors.primaryColor.withOpacity(0.08)
                   : AppColors.surfaceColor,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(3),
           border: Border.all(
             color: isPrimary
                 ? AppColors.primaryColor
@@ -1771,7 +1632,7 @@ class _WaybillShareSheet extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.primaryColorBackground,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1954,7 +1815,7 @@ class _ShareOption extends StatelessWidget {
             width: 60, height: 60,
             decoration: BoxDecoration(
               color: color.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(3),
               border: Border.all(color: color.withOpacity(0.2)),
             ),
             child: Center(child: AppIcon(icon, color: color, size: 26)),
@@ -2124,7 +1985,7 @@ class CircleIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    ic = ic ?? AppColors.white;
+    ic = ic ?? Colors.white;
     return InkWell(
       onTap: onTap,
       child: CircleAvatar(
@@ -2471,8 +2332,8 @@ class AppBottomSheet extends StatelessWidget {
     return SingleChildScrollView(
       child: CurvedContainer(
         borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(12),
-          topRight: Radius.circular(12),
+          topLeft: Radius.circular(3),
+          topRight: Radius.circular(3),
         ),
         padding: EdgeInsets.all(16),
         child: Column(
@@ -2523,6 +2384,36 @@ class FieldValue extends StatelessWidget {
   }
 }
 
+Future<void> _resetPin(BuildContext context, User user) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text("Reset the PIN of ${user.name}?"),
+      content: const Text(
+        "They sign in with 0000 next time and must choose a new PIN. "
+        "Tell them now, so nobody else uses 0000 first.",
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text("Cancel"),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text("Reset PIN"),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  try {
+    await Get.find<DashboardController>().appRepo.resetPin(user.id);
+    Ui.showInfo("${user.name} can now sign in with 0000");
+  } catch (e) {
+    Ui.showError(e.toString());
+  }
+}
+
 class AddResource<T> extends StatelessWidget {
   const AddResource(this.title, {this.obj, super.key});
   final String title;
@@ -2538,15 +2429,26 @@ class AddResource<T> extends StatelessWidget {
     Rx<User> curDriver = User().obs;
     RxBool isActive = false.obs;
     RxBool driverVehicle = false.obs;
-    RxString loc = "Kano".obs;
+    RxString loc = controller.defaultState.obs;
     RxString image = "".obs;
     final List<TextEditingController> tecs = List.generate(
       10,
       (i) => TextEditingController(),
     );
-    RxString locState =
-        (controller.curLoc.value == "All" ? "Kano" : controller.curLoc.value)
-            .obs;
+    RxString locState = controller.defaultState.obs;
+    List<String> lgasOf(String state) =>
+        (lgas.firstWhereOrNull((e) => e["state"] == state)?["lgas"]
+            as List<String>?) ??
+        const [];
+    // Keeps a type that was since removed selectable on records that use it.
+    List<String> offered(String key, String current) {
+      final names = controller.typeNames(key);
+      return [
+        ...names,
+        if (current.isNotEmpty && !names.contains(current)) current,
+      ];
+    }
+
 
     if (obj != null) {
       if (title.toLowerCase() == "users" || title.toLowerCase() == "drivers") {
@@ -2636,19 +2538,33 @@ class AddResource<T> extends StatelessWidget {
         // is rejected with "Data truncated for column 'category'".
         tecs[5].text = "TBL";
       }
+      if (title.toLowerCase() == "vehicles") {
+        tecs[2].text = "Bus";
+        tecs[4].text = "TBL";
+        isActive.value = true;
+      }
+      if (title.toLowerCase() == "facilities") tecs[2].text = "Hospital";
+      if (title.toLowerCase() == "location") isActive.value = true;
+      if (title.toLowerCase() == "facilities" ||
+          title.toLowerCase() == "loading points") {
+        tecs[3].text = locState.value;
+      }
       if (title.toLowerCase() == "trips" ||
           title.toLowerCase() == "var records" ||
           title.toLowerCase() == "varrecords") {
-        controller
-            .generateWayBill(
-              controller.allActiveStateLocations.firstWhere(
-                (test) => test.name == locState.value,
-              ),
-              title.toLowerCase() == "trips" ? "TBL" : "VAR",
-            )
-            .then((v) {
-              tecs[4].text = v;
-            }, onError: (e) => Ui.showError("No waybill number: $e"));
+        final state = controller.allActiveStateLocations.firstWhereOrNull(
+          (test) => test.name == locState.value,
+        );
+        if (state != null) {
+          controller
+              .generateWayBill(
+                state,
+                title.toLowerCase() == "trips" ? "TBL" : "VAR",
+              )
+              .then((v) {
+                tecs[4].text = v;
+              }, onError: (e) => Ui.showError("No waybill number: $e"));
+        }
         facilities.value = [""];
         itemDrafts.value = [
           [_ItemDraft()],
@@ -2659,10 +2575,24 @@ class AddResource<T> extends StatelessWidget {
     return SingleChildScrollView(
       child: AppBottomSheet(
         obj == null ? "Add $title" : "Edit $title",
-        obj == null ? "Add" : "Edit",
+        obj == null ? "Add" : "Save",
         onTap: () async {
           try {
+            final duplicate = controller.duplicateOf(
+              title,
+              name: tecs[0].text,
+              email: tecs[1].text,
+              phone: tecs[2].text,
+              lga: tecs[1].text,
+              state: tecs[3].text,
+              regno: tecs[1].text,
+              obj: obj is Slugger ? obj as Slugger : null,
+            );
+            if (duplicate != null) throw duplicate;
             if (title.toLowerCase() == "trips") {
+              if (tecs[4].text.isEmpty) {
+                throw "There is no waybill number yet. Choose an enabled state";
+              }
               if (!UtilFunctions.validateTecs([tecs[0], tecs[2], tecs[3]])) {
                 throw "Loading point, driver and vehicle are mandatory";
               }
@@ -2819,7 +2749,7 @@ class AddResource<T> extends StatelessWidget {
                 throw "All Fields are mandatory to fill";
               }
             } else if (title.toLowerCase() == "vehicles") {
-              if (UtilFunctions.validateTecs(tecs.sublist(0, 2))) {
+              if (UtilFunctions.validateTecs(tecs.sublist(0, 3))) {
                 if (obj == null) {
                   //add vehicle
                   await controller.appRepo.addVehicle(
@@ -2891,6 +2821,9 @@ class AddResource<T> extends StatelessWidget {
                 });
               }
             } else if (title.toLowerCase() == "location") {
+              if (!UtilFunctions.validateTecs(tecs.sublist(0, 2))) {
+                throw "Enter the name and the code";
+              }
               if (obj == null) {
                 await controller.addStateLocation(
                   tecs[0].text,
@@ -2930,7 +2863,7 @@ class AddResource<T> extends StatelessWidget {
                 ],
                 hint: "Add State",
                 label: "State",
-                selectedValue: "Kano",
+                selectedValue: loc.value,
                 onChanged: (v) {
                   loc.value = v ?? "Kano";
                   controller
@@ -2955,7 +2888,7 @@ class AddResource<T> extends StatelessWidget {
           //TRIP specifically
           if (title.toLowerCase() == "trips") ...[
             CustomDropdown.city(
-              cities: ["Last Mile Delivery (LMD)", "Proxy Delivery"],
+              cities: offered(CommodityType.deliveryKey, tecs[6].text),
               hint: "Add Delivery Type",
               label: "Delivery Type",
               selectedValue: tecs[6].text.isEmpty
@@ -2993,7 +2926,7 @@ class AddResource<T> extends StatelessWidget {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     border: Border.all(color: AppColors.borderColor),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(3),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -3244,6 +3177,18 @@ class AddResource<T> extends StatelessWidget {
             ),
           ],
 
+          if (obj is User &&
+              (controller.appRepo.appService.currentUser.value.isSuperAdmin ||
+                  (obj as User).role == "driver"))
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => _resetPin(context, obj as User),
+                child: AppText.medium("Reset PIN",
+                    fontSize: 14, color: AppColors.primaryColor),
+              ),
+            ),
+
           //DRIVER
           if (title.toLowerCase() == "drivers") ...[
             CustomTextField("Add name", tecs[0], label: "Name"),
@@ -3274,9 +3219,9 @@ class AddResource<T> extends StatelessWidget {
           //Location
           if (title.toLowerCase() == "facilities")
             CustomDropdown.city(
-              cities: ["Hospital", "Clinic", "Loading Point"],
+              cities: offered(CommodityType.facilityKey, tecs[2].text),
               hint: "",
-              label: "Facilty Type",
+              label: "Facility Type",
               selectedValue: tecs[2].text,
               onChanged: (v) {
                 tecs[2].text = v ?? "";
@@ -3295,33 +3240,18 @@ class AddResource<T> extends StatelessWidget {
               selectedValue: tecs[3].text,
               onChanged: (v) {
                 tecs[3].text = v ?? "";
-                locState.value = v ?? "Kano";
-                tecs[1].text =
-                    (lgas
-                            .where(
-                              (e) =>
-                                  e["state"] ==
-                                  (locState.value.isEmpty
-                                      ? "Kano"
-                                      : locState.value),
-                            )
-                            .first["lgas"]
-                        as List<String>)[0];
+                // Leaves the LGA to be chosen, not the first one by accident.
+                tecs[1].text = "";
+                locState.value = v ?? "";
               },
             ),
             Obx(() {
+              final names = lgasOf(locState.value);
+              if (names.isEmpty) {
+                return CustomTextField("Add LGA", tecs[1], label: "LGA");
+              }
               return CustomDropdown.city(
-                cities:
-                    lgas
-                            .where(
-                              (e) =>
-                                  e["state"] ==
-                                  (locState.value.isEmpty
-                                      ? "Kano"
-                                      : locState.value),
-                            )
-                            .first["lgas"]
-                        as List<String>,
+                cities: names,
                 hint: "Select LGA",
                 label: "LGA",
                 selectedValue: tecs[1].text,
@@ -3355,7 +3285,7 @@ class AddResource<T> extends StatelessWidget {
             CustomTextField("Vehicle Name", tecs[0], label: "Make & Model"),
             CustomTextField("Reg Number", tecs[1], label: "Plate number"),
             CustomDropdown.city(
-              cities: ["Bus", "Truck", "Pickup"],
+              cities: offered(CommodityType.vehicleKey, tecs[2].text),
               hint: "Vehicle Type",
               label: "Vehicle Type",
               selectedValue: tecs[2].text,
@@ -4724,7 +4654,7 @@ class _ManageCommodityTypes extends StatelessWidget {
     Future<void> add() async {
       if (busy.value) return;
       busy.value = true;
-      final err = await c.addCommodityType(tec.text);
+      final err = await c.addType(CommodityType.titleKey, tec.text);
       busy.value = false;
       if (err == null) {
         tec.clear();
@@ -4756,7 +4686,7 @@ class _ManageCommodityTypes extends StatelessWidget {
         ),
       );
       if (ok != true) return;
-      final err = await c.removeCommodityType(t);
+      final err = await c.removeType(CommodityType.titleKey, t);
       if (err != null) Ui.showError(err);
     }
 
@@ -4766,7 +4696,7 @@ class _ManageCommodityTypes extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
       ),
       padding: EdgeInsets.fromLTRB(
         16,
@@ -4820,7 +4750,7 @@ class _ManageCommodityTypes extends StatelessWidget {
           const SizedBox(height: 12),
           Flexible(
             child: Obx(() {
-              final list = c.savedCommodityTypes.toList();
+              final list = c.savedTypes(CommodityType.titleKey);
               if (list.isEmpty) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),

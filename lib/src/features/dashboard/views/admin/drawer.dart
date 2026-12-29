@@ -9,21 +9,44 @@ import 'package:transborder_logistics/src/features/dashboard/views/shared.dart';
 import 'package:transborder_logistics/src/global/model/user.dart';
 import 'package:transborder_logistics/src/global/ui/widgets/others/containers.dart';
 import 'package:transborder_logistics/src/src_barrel.dart';
-import 'package:transborder_logistics/src/utils/constants/string/facilities.dart';
 import 'package:transborder_logistics/src/features/dashboard/models/var_data.dart';
 
 import '../../../../global/services/barrel.dart';
 import '../../../../global/ui/ui_barrel.dart';
 
+/// The side menu: one road, every module a stop, the lorry where you are.
 class AppDrawer extends StatelessWidget {
   const AppDrawer({this.collapsed = false, super.key});
   final bool collapsed;
 
-  void _navigate(DashboardController controller, DashboardMode e) {
+  static const _stops = <(String, List<(DashboardMode, String)>)>[
+    ("Operations", [
+      (DashboardMode.dashboard, "Control room"),
+      (DashboardMode.trips, "Trips"),
+      (DashboardMode.tracking, "Tracking"),
+      (DashboardMode.varRecords, "VAR records"),
+    ]),
+    ("Register", [
+      (DashboardMode.master, "Master data"),
+    ]),
+    ("Modules", [
+      (DashboardMode.facilities, "Facilities"),
+      (DashboardMode.pickups, "Loading points"),
+      (DashboardMode.location, "States"),
+      (DashboardMode.vehicles, "Vehicles"),
+      (DashboardMode.drivers, "Drivers"),
+      (DashboardMode.users, "Users"),
+    ]),
+  ];
+
+  /// Shows a module in the content area.
+  static void open(DashboardController controller, DashboardMode e) {
     controller.curDashboardIndex.value = e.index;
     controller.currentModelIndex.value = 0;
 
-    if (e != DashboardMode.dashboard && e != DashboardMode.tracking) {
+    if (e != DashboardMode.dashboard &&
+        e != DashboardMode.tracking &&
+        e != DashboardMode.master) {
       ResourceHistory rh;
       if (e == DashboardMode.trips) {
         controller.currentModel = Delivery(createdAt: DateTime.now()).obs;
@@ -61,391 +84,230 @@ class AppDrawer extends StatelessWidget {
       controller.curResourceHistory.value = ResourceHistory(title: e.name);
     }
     controller.curResourceHistory.refresh();
-    Get.back();
   }
 
   @override
   Widget build(BuildContext context) {
-    final appService = Get.find<AppService>();
     final controller = Get.find<DashboardController>();
-
+    final rows = <Widget>[
+      for (final (heading, modules) in _stops) ...[
+        _heading(heading, first: heading == _stops.first.$1),
+        for (final (mode, label) in modules)
+          _RoadItem(
+            mode,
+            label,
+            controller: controller,
+            collapsed: collapsed,
+            last: mode == _stops.last.$2.last.$1,
+            onTap: () {
+              open(controller, mode);
+              Get.back();
+            },
+          ),
+      ],
+    ];
     return Container(
       width: collapsed ? double.infinity : Ui.width(context) * 0.78,
-      color: AppColors.primaryColorBackground,
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Logo & dark mode ──────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              child: collapsed
-                  ? Center(
-                      child: AppIcon(HugeIcons.strokeRoundedTruck,
-                          color: AppColors.primaryColor, size: 26),
-                    )
-                  : Row(
-                      children: [
-                        Image.asset(Assets.fulllogo, width: 110),
-                        const Spacer(),
-                        const ToogleDarkModeWidget(),
-                      ],
+      constraints: const BoxConstraints(maxWidth: 320),
+      color: Brand.indigoDeep,
+      child: CustomPaint(
+        painter: const HexWeave(Color(0x08FFFFFF)),
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                    collapsed ? 0 : 20, 20, collapsed ? 0 : 24, 14),
+                child: Row(
+                  mainAxisAlignment: collapsed
+                      ? MainAxisAlignment.center
+                      : MainAxisAlignment.start,
+                  children: [
+                    InkWell(
+                      onTap: _profile,
+                      child: Image.asset(Assets.mark, height: 38),
                     ),
-            ),
-            const SizedBox(height: 8),
-            Divider(color: AppColors.borderColor, height: 1),
-            const SizedBox(height: 4),
-
-            // ── Nav items ──────────────────────────────────────────────
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.symmetric(horizontal: collapsed ? 6 : 10),
-                children: [
-                  // Dashboard
-                  _NavItem(mode: DashboardMode.dashboard, controller: controller, collapsed: collapsed, onTap: () => _navigate(controller, DashboardMode.dashboard)),
-                  // Trips
-                  _NavItem(mode: DashboardMode.trips, controller: controller, collapsed: collapsed, onTap: () => _navigate(controller, DashboardMode.trips)),
-                  // Tracking
-                  _NavItem(mode: DashboardMode.tracking, controller: controller, collapsed: collapsed, onTap: () => _navigate(controller, DashboardMode.tracking)),
-
-                  const SizedBox(height: 4),
-                  // ── Location group ──────────────────────────────────
-                  _NavGroup(
-                    icon: HugeIcons.strokeRoundedLocation05,
-                    label: 'Location',
-                    controller: controller,
-                    collapsed: collapsed,
-                    children: [
-                      DashboardMode.location,
-                      DashboardMode.pickups,
-                      DashboardMode.facilities,
-                    ],
-                    onTap: _navigate,
-                    childLabels: const ['States', 'Loading Points', 'Facilities'],
-                  ),
-                  const SizedBox(height: 4),
-
-                  // ── Logistics group ─────────────────────────────────
-                  _NavGroup(
-                    icon: HugeIcons.strokeRoundedContainerTruck01,
-                    label: 'Logistics',
-                    controller: controller,
-                    collapsed: collapsed,
-                    children: [
-                      DashboardMode.vehicles,
-                      DashboardMode.drivers,
-                    ],
-                    onTap: _navigate,
-                    childLabels: const ['Vehicles', 'Drivers'],
-                  ),
-                  const SizedBox(height: 4),
-
-                  // VAR Records
-                  _NavItem(mode: DashboardMode.varRecords, controller: controller, collapsed: collapsed, onTap: () => _navigate(controller, DashboardMode.varRecords)),
-                  // Users
-                  _NavItem(mode: DashboardMode.users, controller: controller, collapsed: collapsed, onTap: () => _navigate(controller, DashboardMode.users)),
-                ],
-              ),
-            ),
-
-            Divider(color: AppColors.borderColor, height: 1),
-
-            // ── User profile ───────────────────────────────────────────
-            InkWell(
-              onTap: () => Get.to(SinglePageScaffold(title: "Profile", child: ProfilePage())),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(collapsed ? 0 : 16, 12, collapsed ? 0 : 16, 16),
-                child: Obx(() {
-                  final user = appService.currentUser.value;
-                  final avatar = CircleAvatar(
-                    radius: 18,
-                    backgroundColor: AppColors.primaryColor.withOpacity(0.15),
-                    child: AppText.bold(
-                      (user.name?.isNotEmpty ?? false) ? user.name![0].toUpperCase() : '?',
-                      fontSize: 14, color: AppColors.primaryColor,
-                    ),
-                  );
-                  if (collapsed) {
-                    return Center(child: avatar);
-                  }
-                  return Row(
-                    children: [
-                      avatar,
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AppText.medium(user.name ?? 'N/A', fontSize: 13),
-                            AppText.thin(user.role.capitalize ?? '', fontSize: 11, color: AppColors.lightTextColor),
-                          ],
+                    if (!collapsed) ...[
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text(
+                          "Transborder\nLogistics",
+                          style: TextStyle(
+                            fontFamily: Brand.display,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 20,
+                            height: 1,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
-                      AppIcon(HugeIcons.strokeRoundedMoreHorizontal, size: 16, color: AppColors.lightTextColor),
                     ],
-                  );
-                }),
+                  ],
+                ),
               ),
-            ),
-          ],
+              Expanded(
+                child: ListView(padding: EdgeInsets.zero, children: rows),
+              ),
+              _footer(),
+            ],
+          ),
         ),
       ),
     );
   }
-}
 
-// ── Single nav item ─────────────────────────────────────────────────────────
-
-class _NavItem extends StatelessWidget {
-  const _NavItem({required this.mode, required this.controller, required this.onTap, this.collapsed = false});
-  final DashboardMode mode;
-  final DashboardController controller;
-  final VoidCallback onTap;
-  final bool collapsed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      final isActive = controller.curDashboardIndex.value == mode.index;
-      final iconBadge = Container(
-        width: 32, height: 32,
-        decoration: BoxDecoration(
-          color: isActive ? AppColors.primaryColor : AppColors.surfaceColor,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Center(child: AppIcon(mode.icon, size: 16,
-          color: isActive ? Colors.white : AppColors.lightTextColor)),
-      );
-
-      if (collapsed) {
-        return Tooltip(
-          message: mode.name,
-          child: GestureDetector(
-            onTap: onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.symmetric(vertical: 2),
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: BoxDecoration(
-                color: isActive ? AppColors.primaryColor.withOpacity(0.1) : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                border: isActive ? Border.all(color: AppColors.primaryColor.withOpacity(0.2)) : null,
+  Widget _heading(String text, {required bool first}) => SizedBox(
+        height: collapsed ? 22 : 40,
+        child: Row(
+          mainAxisAlignment:
+              collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!collapsed) const SizedBox(width: 18),
+            // The road starts at the first stop.
+            first ? const SizedBox(width: 34) : const RoadStop(stop: false),
+            if (!collapsed) ...[
+              const SizedBox(width: 12),
+              Align(
+                alignment: Alignment.bottomLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(text,
+                      style: const TextStyle(
+                          fontSize: 13, color: Color(0xFF8E96C4))),
+                ),
               ),
-              child: Center(child: iconBadge),
-            ),
-          ),
-        );
-      }
-
-      return GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          margin: const EdgeInsets.symmetric(vertical: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: isActive ? AppColors.primaryColor.withOpacity(0.1) : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            border: isActive ? Border.all(color: AppColors.primaryColor.withOpacity(0.2)) : null,
-          ),
-          child: Row(
-            children: [
-              iconBadge,
-              const SizedBox(width: 10),
-              Expanded(child: AppText.medium(mode.name, fontSize: 13,
-                color: isActive ? AppColors.primaryColor : AppColors.textColor)),
-              if (isActive)
-                Container(width: 6, height: 6,
-                  decoration: BoxDecoration(color: AppColors.primaryColor, shape: BoxShape.circle)),
             ],
-          ),
+          ],
         ),
       );
-    });
-  }
-}
 
-// ── Group nav item with expandable sub-items ────────────────────────────────
-
-class _NavGroup extends StatefulWidget {
-  const _NavGroup({
-    required this.icon,
-    required this.label,
-    required this.controller,
-    required this.children,
-    required this.onTap,
-    required this.childLabels,
-    this.collapsed = false,
-  });
-  final dynamic icon;
-  final String label;
-  final DashboardController controller;
-  final List<DashboardMode> children;
-  final Function(DashboardController, DashboardMode) onTap;
-  final List<String> childLabels;
-  final bool collapsed;
-
-  @override
-  State<_NavGroup> createState() => _NavGroupState();
-}
-
-class _NavGroupState extends State<_NavGroup> with SingleTickerProviderStateMixin {
-  late AnimationController _animController;
-  late Animation<double> _expandAnim;
-  bool _isExpanded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _animController = AnimationController(vsync: this, duration: const Duration(milliseconds: 250));
-    _expandAnim = CurvedAnimation(parent: _animController, curve: Curves.easeInOut);
-    // Auto-expand if any child is active
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final idx = widget.controller.curDashboardIndex.value;
-      if (widget.children.any((c) => c.index == idx)) {
-        setState(() => _isExpanded = true);
-        _animController.forward();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _animController.dispose();
-    super.dispose();
-  }
-
-  void _toggle() {
-    setState(() => _isExpanded = !_isExpanded);
-    _isExpanded ? _animController.forward() : _animController.reverse();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      final idx = widget.controller.curDashboardIndex.value;
-      final hasActiveChild = widget.children.any((c) => c.index == idx);
-
-      if (widget.collapsed) {
-        return Tooltip(
-          message: widget.label,
-          child: GestureDetector(
-            onTap: () {
-              // Groups need the full sidebar to show sub-items, so
-              // collapsing them inline doesn't make sense — instead,
-              // tapping a collapsed group re-expands the whole sidebar.
-              widget.controller.isSidebarCollapsed.value = false;
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.symmetric(vertical: 2),
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: BoxDecoration(
-                color: hasActiveChild ? AppColors.primaryColor.withOpacity(0.08) : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Center(
-                child: Container(
-                  width: 32, height: 32,
-                  decoration: BoxDecoration(
-                    color: hasActiveChild ? AppColors.primaryColor : AppColors.surfaceColor,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Center(child: AppIcon(widget.icon, size: 16,
-                    color: hasActiveChild ? Colors.white : AppColors.lightTextColor)),
+  Widget _footer() {
+    final appService = Get.find<AppService>();
+    return Container(
+      color: const Color(0x33000000),
+      child: Row(
+        mainAxisAlignment:
+            collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
+        children: [
+          if (!collapsed)
+            Expanded(
+              child: InkWell(
+                onTap: _profile,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 8, 14),
+                  child: Obx(() {
+                    final user = appService.currentUser.value;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user.name ?? "Profile",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                        Text(
+                          user.role.capitalizeFirst ?? "",
+                          style: const TextStyle(
+                              fontSize: 13, color: Color(0xFFAEB4D8)),
+                        ),
+                      ],
+                    );
+                  }),
                 ),
               ),
             ),
-          ),
-        );
-      }
-
-      return Column(
-        children: [
-          // Group header
-          GestureDetector(
-            onTap: _toggle,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.symmetric(vertical: 2),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: hasActiveChild ? AppColors.primaryColor.withOpacity(0.08) : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 32, height: 32,
-                    decoration: BoxDecoration(
-                      color: hasActiveChild ? AppColors.primaryColor : AppColors.surfaceColor,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Center(child: AppIcon(widget.icon, size: 16,
-                      color: hasActiveChild ? Colors.white : AppColors.lightTextColor)),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(child: AppText.medium(widget.label, fontSize: 13,
-                    color: hasActiveChild ? AppColors.primaryColor : AppColors.textColor)),
-                  AnimatedRotation(
-                    turns: _isExpanded ? 0.25 : 0,
-                    duration: const Duration(milliseconds: 250),
-                    child: AppIcon(HugeIcons.strokeRoundedArrowRight01, size: 14,
-                      color: AppColors.lightTextColor),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Sub-items
-          SizeTransition(
-            sizeFactor: _expandAnim,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 14, bottom: 2),
-              child: Column(
-                children: List.generate(widget.children.length, (i) {
-                  final mode = widget.children[i];
-                  final label = widget.childLabels[i];
-                  final isActive = idx == mode.index;
-                  return GestureDetector(
-                    onTap: () => widget.onTap(widget.controller, mode),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      margin: const EdgeInsets.symmetric(vertical: 2),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isActive ? AppColors.primaryColor.withOpacity(0.1) : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
-                        border: isActive ? Border.all(color: AppColors.primaryColor.withOpacity(0.2)) : null,
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 6, height: 6,
-                            decoration: BoxDecoration(
-                              color: isActive ? AppColors.primaryColor : AppColors.borderColor,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(child: AppText.medium(label, fontSize: 12,
-                            color: isActive ? AppColors.primaryColor : AppColors.lightTextColor)),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ),
-          ),
+          Obx(() => IconButton(
+                tooltip: appService.isDarkMode.value
+                    ? "Light colours"
+                    : "Dark colours",
+                onPressed: appService.toggleDarkMode,
+                icon: Icon(
+                  appService.isDarkMode.value
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                  size: 20,
+                  color: const Color(0xFFC3C8E6),
+                ),
+              )),
+          if (!collapsed) const SizedBox(width: 10),
         ],
-      );
-    });
+      ),
+    );
   }
+
+  static void _profile() =>
+      Get.to(SinglePageScaffold(title: "Profile", child: ProfilePage()));
 }
 
+class _RoadItem extends StatelessWidget {
+  const _RoadItem(
+    this.mode,
+    this.label, {
+    required this.controller,
+    required this.collapsed,
+    required this.last,
+    required this.onTap,
+  });
+  final DashboardMode mode;
+  final String label;
+  final DashboardController controller;
+  final bool collapsed, last;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: collapsed ? label : "",
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 42,
+            child: Obx(() {
+              final here = controller.curDashboardIndex.value == mode.index;
+              return Row(
+                mainAxisAlignment: collapsed
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!collapsed) const SizedBox(width: 18),
+                  RoadStop(
+                    here: here,
+                    start: mode == DashboardMode.dashboard,
+                    end: last,
+                  ),
+                  if (!collapsed) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontFamily: here ? Brand.display : null,
+                            fontSize: here ? 21 : 15,
+                            fontWeight:
+                                here ? FontWeight.w700 : FontWeight.w400,
+                            color:
+                                here ? Colors.white : const Color(0xFFC3C8E6),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            }),
+          ),
+        ),
+      );
+}
 
 class ToogleDarkModeWidget extends StatelessWidget {
   const ToogleDarkModeWidget({super.key});
@@ -463,7 +325,7 @@ class ToogleDarkModeWidget extends StatelessWidget {
            () {
             return Switch(
               activeTrackColor: AppColors.primaryColor,
-              activeThumbColor: AppColors.white,
+              activeThumbColor: Colors.white,
               value: controller.isDarkMode.value,
               onChanged: (v) async {
                 await controller.toggleDarkMode();
@@ -603,7 +465,7 @@ class _NotificationsSheet extends StatelessWidget {
         return Container(
           decoration: BoxDecoration(
             color: AppColors.primaryColorBackground,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
           ),
           child: Column(
             children: [
@@ -624,7 +486,7 @@ class _NotificationsSheet extends StatelessWidget {
                       if (count == 0) return const SizedBox.shrink();
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: AppColors.primaryColor, borderRadius: BorderRadius.circular(12)),
+                        decoration: BoxDecoration(color: AppColors.primaryColor, borderRadius: BorderRadius.circular(3)),
                         child: AppText.medium('$count New', fontSize: 11, color: Colors.white),
                       );
                     }),
@@ -728,14 +590,14 @@ class _NotifItem extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         border: Border.all(color: AppColors.borderColor),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(3),
         color: color.withOpacity(0.04),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(3)),
             child: AppIcon(icon, color: color, size: 16),
           ),
           const SizedBox(width: 12),

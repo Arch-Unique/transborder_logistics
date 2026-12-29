@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '/src/app/app_barrel.dart';
+import '/src/global/ui/brand/brand.dart';
 
 ///This is the general widget for text in this app
 ///use this rather than the flutter provided text widget
@@ -145,6 +146,10 @@ class AppText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Headings use the condensed lettering of road signs. It is narrower, so it
+    // is set a little larger to read at the size asked for.
+    final heading = weight == FontWeight.w700 && fontFamily == null;
+    final size = fontSize ?? 14;
     return Text(
       text,
       maxLines: maxlines,
@@ -152,13 +157,13 @@ class AppText extends StatelessWidget {
 
       style: TextStyle(
           decoration: decoration,
-          fontSize: fontSize ?? 14,
+          fontSize: heading ? size * 1.2 : size,
           color: color ?? AppColors.textColor,
           fontWeight: weight,
           overflow: overflow,
           fontStyle: style,
-          fontFamily: fontFamily,
-          height: 1.5),
+          fontFamily: heading ? Brand.display : fontFamily,
+          height: heading ? 1.15 : 1.5),
       textAlign: alignment,
     );
   }

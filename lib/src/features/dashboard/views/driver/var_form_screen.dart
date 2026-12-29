@@ -442,8 +442,8 @@ class _TempRangeToggle extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: selected
                             ? AppColors.primaryColor
-                            : AppColors.white,
-                        borderRadius: BorderRadius.circular(8),
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(3),
                         border: Border.all(
                           color: selected
                               ? AppColors.primaryColor
@@ -455,7 +455,7 @@ class _TempRangeToggle extends StatelessWidget {
                           opt,
                           fontSize: 11,
                           color: selected
-                              ? AppColors.white
+                              ? Colors.white
                               : AppColors.textColor,
                           alignment: TextAlign.center,
                         ),
@@ -518,13 +518,13 @@ class _DynamicSection<T> extends StatelessWidget {
                     AppIcon(
                       HugeIcons.strokeRoundedAdd01,
                       size: 14,
-                      color: AppColors.white,
+                      color: Colors.white,
                     ),
                     Ui.boxWidth(4),
                     AppText.medium(
                       'Add Row',
                       fontSize: 11,
-                      color: AppColors.white,
+                      color: Colors.white,
                     ),
                   ],
                 ),
@@ -774,13 +774,13 @@ class _ReverseLogisticsSection extends StatelessWidget {
                         AppIcon(
                           HugeIcons.strokeRoundedAdd01,
                           size: 14,
-                          color: AppColors.white,
+                          color: Colors.white,
                         ),
                         Ui.boxWidth(4),
                         AppText.medium(
                           'Add Row',
                           fontSize: 11,
-                          color: AppColors.white,
+                          color: Colors.white,
                         ),
                       ],
                     ),

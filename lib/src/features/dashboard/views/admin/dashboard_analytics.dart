@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:transborder_logistics/src/app/theme/colors.dart';
 import 'package:transborder_logistics/src/features/dashboard/controllers/dashboard_controller.dart';
-import 'package:transborder_logistics/src/global/ui/widgets/text/app_text.dart';
+import 'package:transborder_logistics/src/global/ui/ui_barrel.dart';
 import 'package:transborder_logistics/src/global/ui/widgets/others/containers.dart';
 
 class DashboardAnalytics extends StatelessWidget {
@@ -26,10 +26,11 @@ class DashboardAnalytics extends StatelessWidget {
                   _TripsBarChart(controller: c),
                   const SizedBox(height: 12),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: _DeliveryStatusDonut(controller: c)),
+                      Expanded(child: _TripLanes(controller: c)),
                       const SizedBox(width: 12),
-                      Expanded(child: _DriverAvailabilityCard(controller: c)),
+                      Expanded(child: _Yard(controller: c)),
                     ],
                   ),
                 ],
@@ -40,9 +41,9 @@ class DashboardAnalytics extends StatelessWidget {
               children: [
                 Expanded(flex: 3, child: _TripsBarChart(controller: c)),
                 const SizedBox(width: 12),
-                Expanded(flex: 2, child: _DeliveryStatusDonut(controller: c)),
+                Expanded(flex: 2, child: _TripLanes(controller: c)),
                 const SizedBox(width: 12),
-                Expanded(flex: 2, child: _DriverAvailabilityCard(controller: c)),
+                Expanded(flex: 2, child: _Yard(controller: c)),
               ],
             );
           },
@@ -66,7 +67,9 @@ class _TripsBarChart extends StatelessWidget {
       if (m <= 0) { m += 12; y -= 1; }
       map[months[m - 1]] = 0;
     }
+    final from = DateTime(now.year, now.month - 5);
     for (final d in controller.allCustomerDeliveries) {
+      if (d.createdAt.isBefore(from)) continue;
       final key = months[d.createdAt.month - 1];
       if (map.containsKey(key)) map[key] = (map[key] ?? 0) + 1;
     }
@@ -81,7 +84,7 @@ class _TripsBarChart extends StatelessWidget {
     final maxY = (maxVal < 1 ? 5 : maxVal + 2).toDouble();
 
     return _AnalyticsCard(
-      title: 'Trips — Last 6 Months',
+      title: 'Trips, last 6 months',
       child: SizedBox(
         height: 180,
         child: BarChart(
@@ -134,13 +137,9 @@ class _TripsBarChart extends StatelessWidget {
               barRods: [
                 BarChartRodData(
                   toY: entries[i].value.toDouble(),
-                  color: AppColors.primaryColor,
-                  width: 18,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                  backDrawRodData: BackgroundBarChartRodData(
-                    show: true, toY: maxY,
-                    color: AppColors.primaryColor.withOpacity(0.07),
-                  ),
+                  color: Brand.blue,
+                  width: 26,
+                  borderRadius: BorderRadius.zero,
                 ),
               ],
             )),
@@ -151,8 +150,8 @@ class _TripsBarChart extends StatelessWidget {
   }
 }
 
-class _DeliveryStatusDonut extends StatelessWidget {
-  const _DeliveryStatusDonut({required this.controller});
+class _TripLanes extends StatelessWidget {
+  const _TripLanes({required this.controller});
   final DashboardController controller;
 
   @override
@@ -165,36 +164,18 @@ class _DeliveryStatusDonut extends StatelessWidget {
     final total = completed + inProgress + newTrips + cancelled;
 
     return _AnalyticsCard(
-      title: 'Delivery Status',
+      title: 'Where the trips are',
       child: SizedBox(
         height: 180,
         child: total == 0
-            ? Center(child: AppText.thin('No deliveries yet', color: AppColors.lightTextColor))
-            : Row(
+            ? Center(child: AppText.thin('No trips yet', color: AppColors.lightTextColor))
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  Expanded(
-                    child: PieChart(PieChartData(
-                      sectionsSpace: 2,
-                      centerSpaceRadius: 30,
-                      sections: [
-                        if (completed > 0) PieChartSectionData(value: completed.toDouble(), color: AppColors.green, title: '', radius: 26),
-                        if (inProgress > 0) PieChartSectionData(value: inProgress.toDouble(), color: AppColors.accentColor, title: '', radius: 26),
-                        if (newTrips > 0) PieChartSectionData(value: newTrips.toDouble(), color: AppColors.yellow, title: '', radius: 26),
-                        if (cancelled > 0) PieChartSectionData(value: cancelled.toDouble(), color: AppColors.primaryColor, title: '', radius: 26),
-                      ],
-                    )),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _Legend(color: AppColors.green, label: 'Done', value: completed),
-                      _Legend(color: AppColors.accentColor, label: 'Active', value: inProgress),
-                      _Legend(color: AppColors.yellow, label: 'New', value: newTrips),
-                      _Legend(color: AppColors.primaryColor, label: 'Cancel', value: cancelled),
-                    ],
-                  ),
+                  _Lane('Not started', newTrips, total, Brand.amber),
+                  _Lane('On the road', inProgress, total, Brand.sky),
+                  _Lane('Completed', completed, total, Brand.leaf),
+                  _Lane('Cancelled', cancelled, total, Brand.red),
                 ],
               ),
       ),
@@ -202,96 +183,78 @@ class _DeliveryStatusDonut extends StatelessWidget {
   }
 }
 
-class _Legend extends StatelessWidget {
-  const _Legend({required this.color, required this.label, required this.value});
-  final Color color;
+/// One status, drawn as a lane as long as its share of all trips.
+class _Lane extends StatelessWidget {
+  const _Lane(this.label, this.value, this.total, this.color);
   final String label;
-  final int value;
+  final int value, total;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          AppText.thin('$label ($value)', fontSize: 11),
+          Row(children: [
+            Expanded(child: AppText.thin(label, fontSize: 13)),
+            CodeText('$value', size: 17, color: AppColors.textColor),
+          ]),
+          const SizedBox(height: 2),
+          Container(
+            height: 7,
+            color: AppColors.surfaceColor,
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: value / total,
+              child: ColoredBox(color: color, child: const SizedBox.expand()),
+            ),
+          ),
         ],
-      ),
-    );
-  }
+      );
 }
 
-class _DriverAvailabilityCard extends StatelessWidget {
-  const _DriverAvailabilityCard({required this.controller});
+/// Every driver as a lorry in the yard: standing free or out.
+class _Yard extends StatelessWidget {
+  const _Yard({required this.controller});
   final DashboardController controller;
 
   @override
   Widget build(BuildContext context) {
-    final total = controller.allDrivers.length;
     final busy = controller.allUnavailableDrivers.length;
-    final available = controller.allAvailableDrivers.length;
-    final pct = total == 0 ? 0.0 : available / total;
-
+    final free = controller.allAvailableDrivers.length;
     return _AnalyticsCard(
-      title: 'Driver Availability',
+      title: 'The yard',
       child: SizedBox(
         height: 180,
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  width: 90, height: 90,
-                  child: CircularProgressIndicator(
-                    value: pct,
-                    strokeWidth: 10,
-                    backgroundColor: AppColors.primaryColor.withOpacity(0.15),
-                    valueColor: AlwaysStoppedAnimation<Color>(AppColors.green),
-                  ),
-                ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
+            AppText.thin('$free free, $busy on a trip', fontSize: 13),
+            const SizedBox(height: 8),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
                   children: [
-                    AppText.bold('$available', fontSize: 22),
-                    AppText.thin('of $total', fontSize: 11, color: AppColors.lightTextColor),
+                    for (final d in controller.allAvailableDrivers)
+                      _lorry(d.name, "free", Brand.leaf),
+                    for (final d in controller.allUnavailableDrivers)
+                      _lorry(d.name, "on a trip",
+                          AppColors.lightTextColor.withValues(alpha: 0.45)),
                   ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _Chip(color: AppColors.green, label: 'Free', count: available),
-                const SizedBox(width: 8),
-                _Chip(color: AppColors.primaryColor, label: 'Busy', count: busy),
-              ],
+              ),
             ),
           ],
         ),
       ),
     );
   }
-}
 
-class _Chip extends StatelessWidget {
-  const _Chip({required this.color, required this.label, required this.count});
-  final Color color;
-  final String label;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-      child: AppText.medium('$count $label', fontSize: 11, color: color),
-    );
-  }
+  Widget _lorry(String? name, String state, Color color) => Tooltip(
+        message: "${name ?? "Driver"}, $state",
+        child: Icon(Icons.local_shipping, size: 28, color: color),
+      );
 }
 
 class _AnalyticsCard extends StatelessWidget {
@@ -308,7 +271,7 @@ class _AnalyticsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppText.medium(title, fontSize: 13),
+          AppText.bold(title, fontSize: 17),
           const SizedBox(height: 8),
           child,
         ],

@@ -165,32 +165,23 @@ class BottomNavBar extends StatelessWidget {
     );
   }
 
-  InkWell navItem(dynamic icon, int i) {
-    return InkWell(
-      onTap: () => controller.curMode.value = i,
-      child: Obx(() {
-        return CircleAvatar(
-          radius: 20,
-          backgroundColor: i == controller.curMode.value
-              ? AppColors.primaryColor[100]!
-              : AppColors.borderColor,
-          child: CircleAvatar(
-            radius: 19.5,
-            backgroundColor: i == controller.curMode.value
-                ? AppColors.primaryColor
-                : Color(0xFFF7F7F7),
-            child: Center(
-              child: AppIcon(
-                icon,
-                color: i == controller.curMode.value
-                    ? AppColors.primaryColor[100]!
-                    : AppColors.lightTextColor,
-              ),
-            ),
-          ),
-        );
-      }),
-    );
+  Widget navItem(dynamic icon, int i) {
+    return Obx(() {
+      final on = i == controller.curMode.value;
+      return Semantics(
+        button: true,
+        selected: on,
+        label: i == 0 ? "Trips" : "Profile",
+        child: CurvedContainer(
+          onPressed: () => controller.curMode.value = i,
+          radius: 10,
+          color: on ? Brand.red : Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
+          child: AppIcon(icon,
+              color: on ? Colors.white : AppColors.lightTextColor),
+        ),
+      );
+    });
   }
 }
 
@@ -202,7 +193,7 @@ class DriverExplorer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() {
       return SinglePageScaffold(
-        title: controller.curMode.value == 0 ? "Pick Up" : "Profile",
+        title: controller.curMode.value == 0 ? "My trips" : "Profile",
         trailing: [
           InkWell(
             child: Padding(

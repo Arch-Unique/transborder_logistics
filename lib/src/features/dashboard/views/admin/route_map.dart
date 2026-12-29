@@ -251,7 +251,7 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
               children: [
                 Material(
                   elevation: 4,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(3),
                   color: AppColors.primaryColorBackground.withOpacity(0.95),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -277,7 +277,7 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
                 if (activeDeliveries.isNotEmpty)
                   Material(
                     elevation: 4,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(3),
                     color: AppColors.primaryColorBackground.withOpacity(0.95),
                     child: Padding(
                       padding: const EdgeInsets.all(8),
@@ -301,7 +301,7 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
                                       ? AppColors.accentColor
                                           .withOpacity(0.15)
                                       : AppColors.surfaceColor,
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: BorderRadius.circular(3),
                                   border: Border.all(
                                     color: _selectedDelivery?.id == d.id
                                         ? AppColors.accentColor
@@ -380,7 +380,7 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
               child: Center(
                 child: Material(
                   elevation: 8,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(3),
                   color: AppColors.primaryColorBackground,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -414,7 +414,7 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
               right: 16,
               child: Material(
                 elevation: 8,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(3),
                 color: AppColors.primaryColorBackground,
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -455,7 +455,7 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
                           color: _selectedLocation!.isActive
                               ? AppColors.green.withOpacity(0.15)
                               : AppColors.yellow.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(3),
                         ),
                         child: AppText.medium(
                           _selectedLocation!.isActive
@@ -488,7 +488,7 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
               right: 16,
               child: Material(
                 elevation: 8,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(3),
                 color: AppColors.primaryColorBackground,
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -498,7 +498,7 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           color: AppColors.accentColor.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(3),
                         ),
                         child: Icon(Icons.route,
                             color: AppColors.accentColor, size: 20),
@@ -739,7 +739,7 @@ class _FullScreenRouteMapState extends State<FullScreenRouteMap> {
               left: 16,
               child: Material(
                 elevation: 4,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(3),
                 color: AppColors.primaryColorBackground.withOpacity(0.95),
                 child: Padding(
                   padding: const EdgeInsets.all(8),
@@ -758,7 +758,7 @@ class _FullScreenRouteMapState extends State<FullScreenRouteMap> {
                             color: _selectedDelivery?.id == d.id
                                 ? AppColors.accentColor.withOpacity(0.15)
                                 : AppColors.surfaceColor,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(3),
                             border: Border.all(
                               color: _selectedDelivery?.id == d.id
                                   ? AppColors.accentColor : AppColors.borderColor),
@@ -799,7 +799,7 @@ class _FullScreenRouteMapState extends State<FullScreenRouteMap> {
                 bottom: 16, left: 16, right: 16,
                 child: Material(
                   elevation: 8,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(3),
                   color: AppColors.primaryColorBackground,
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -808,7 +808,7 @@ class _FullScreenRouteMapState extends State<FullScreenRouteMap> {
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
                           color: AppColors.accentColor.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(10)),
+                          borderRadius: BorderRadius.circular(3)),
                         child: Icon(Icons.route, color: AppColors.accentColor, size: 22),
                       ),
                       const SizedBox(width: 12),
@@ -871,11 +871,11 @@ class _MapButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       elevation: 4,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(3),
       color: AppColors.primaryColorBackground,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(3),
         child: Padding(
             padding: const EdgeInsets.all(8),
             child: Icon(icon, size: 20, color: AppColors.textColor)),

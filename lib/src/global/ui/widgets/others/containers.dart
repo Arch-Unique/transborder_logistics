@@ -76,6 +76,36 @@ class _CurvedContainerState extends State<CurvedContainer>
     _animationController.forward();
   }
 
+  /// Cards and pills take the angled cuts of the logo instead of round corners.
+  Decoration _decoration() {
+    final color = widget.color ?? AppColors.white;
+    final image = widget.image == null
+        ? null
+        : DecorationImage(
+            image: AssetImage(widget.image!),
+            fit: BoxFit.fill,
+          );
+    final border = widget.border;
+    if (border != null && !border.isUniform) {
+      return BoxDecoration(color: color, border: border, image: image);
+    }
+    final r = widget.borderRadius;
+    double limit(double v, double max) => v > max ? max : v;
+    return ShapeDecoration(
+      color: color,
+      image: image,
+      shape: BeveledRectangleBorder(
+        side: border?.top ?? BorderSide.none,
+        borderRadius: r != null
+            ? BorderRadius.only(
+                topRight: Radius.circular(limit(r.topRight.x, 22)),
+                bottomLeft: Radius.circular(limit(r.bottomLeft.x, 22)),
+              )
+            : Brand.cut(limit(widget.radius, 12)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
 
@@ -106,18 +136,7 @@ class _CurvedContainerState extends State<CurvedContainer>
           // },
           clipBehavior: widget.shouldClip ? Clip.hardEdge : Clip.none,
           padding: widget.padding,
-          decoration: BoxDecoration(
-            borderRadius:
-                widget.borderRadius ?? Ui.circularRadius(widget.radius),
-            color: widget.color ?? AppColors.white,
-            border: widget.border,
-            image: widget.image == null
-                ? null
-                : DecorationImage(
-                    image: AssetImage(widget.image!),
-                    fit: BoxFit.fill,
-                  ),
-          ),
+          decoration: _decoration(),
           duration: Duration(milliseconds: 300),
           child: widget.child,
         ),

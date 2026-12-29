@@ -266,7 +266,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: AppColors.primaryColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(3),
             ),
             child: AppIcon(HugeIcons.strokeRoundedRoute03, color: AppColors.primaryColor, size: 20),
           ),
@@ -289,7 +289,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 border: Border.all(color: AppColors.borderColor),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(3),
               ),
               child: AppIcon(HugeIcons.strokeRoundedRefresh, size: 18),
             ),
@@ -308,7 +308,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: AppColors.surfaceColor,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(3),
           border: Border.all(color: AppColors.borderColor),
         ),
         child: Row(
@@ -356,7 +356,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
                 color: isSelected ? (f == 'All' ? AppColors.primaryColor : chipColor) : AppColors.surfaceColor,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(3),
                 border: Border.all(
                   color: isSelected ? (f == 'All' ? AppColors.primaryColor : chipColor) : AppColors.borderColor,
                 ),
@@ -383,7 +383,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: AppColors.surfaceColor,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(3),
           border: Border.all(color: AppColors.borderColor),
         ),
         child: Row(
@@ -543,7 +543,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
         if (_selectedDelivery == null)
           Center(
             child: Material(
-              elevation: 8, borderRadius: BorderRadius.circular(16),
+              elevation: 8, borderRadius: BorderRadius.circular(3),
               color: AppColors.primaryColorBackground.withOpacity(0.95),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -563,7 +563,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
             top: 16, left: 0, right: 0,
             child: Center(
               child: Material(
-                elevation: 8, borderRadius: BorderRadius.circular(20),
+                elevation: 8, borderRadius: BorderRadius.circular(3),
                 color: AppColors.primaryColorBackground,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -601,7 +601,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
         Positioned(
           top: 16, left: 16,
           child: Material(
-            elevation: 4, borderRadius: BorderRadius.circular(12),
+            elevation: 4, borderRadius: BorderRadius.circular(3),
             color: AppColors.primaryColorBackground.withOpacity(0.95),
             child: Padding(
               padding: const EdgeInsets.all(10),
@@ -690,7 +690,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: AppColors.accentColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(3),
                       border: Border.all(color: AppColors.accentColor.withOpacity(0.3)),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -790,7 +790,7 @@ class _TripCard extends StatelessWidget {
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         decoration: BoxDecoration(
           color: isSelected ? statusColor.withOpacity(0.05) : AppColors.primaryColorBackground,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(3),
           border: Border.all(
             color: isSelected ? statusColor : AppColors.borderColor,
             width: isSelected ? 1.5 : 1,
@@ -806,7 +806,7 @@ class _TripCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: statusColor.withOpacity(0.07),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
               ),
               child: Row(
                 children: [
@@ -814,7 +814,7 @@ class _TripCard extends StatelessWidget {
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
                       color: statusColor.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                     child: AppIcon(statusIcon, size: 14, color: statusColor),
                   ),
@@ -834,7 +834,7 @@ class _TripCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: statusColor.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Container(width: 5, height: 5,
@@ -957,11 +957,11 @@ class _MapBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       elevation: 4,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(3),
       color: active ? AppColors.primaryColor : AppColors.primaryColorBackground,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(3),
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Icon(icon, size: 20, color: active ? Colors.white : AppColors.textColor),
