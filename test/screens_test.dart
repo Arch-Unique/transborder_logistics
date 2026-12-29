@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -97,6 +98,11 @@ Widget shell(DashboardMode mode, Widget page) {
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    final dir = Directory.systemTemp.createTempSync();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel("plugins.flutter.io/path_provider"),
+            (_) async => dir.path);
     // Without the real fonts every letter is a square and nothing fits.
     await loadFonts();
     Get.put(MyPrefService(), permanent: true);

@@ -715,6 +715,7 @@ class _FullScreenRouteMapState extends State<FullScreenRouteMap> {
                       ),
                     ),
                   ]),
+                const LiveLorries(),
               ],
             ),
 
