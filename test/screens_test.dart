@@ -47,6 +47,8 @@ Future<void> show(WidgetTester t, String name, Size size, Widget child,
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
+  // Get keeps one navigator, so the previous screen has to go first.
+  await t.pumpWidget(const SizedBox());
   await t.pumpWidget(GetMaterialApp(
     key: UniqueKey(),
     debugShowCheckedModeBanner: false,
@@ -83,7 +85,8 @@ Widget shell(DashboardMode mode, Widget page) {
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    if (shots) await loadFonts();
+    // Without the real fonts every letter is a square and nothing fits.
+    await loadFonts();
     Get.put(MyPrefService(), permanent: true);
     Get.put(DioApiService(), permanent: true);
     final app = Get.put(AppService(), permanent: true);

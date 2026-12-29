@@ -24,7 +24,7 @@ class CustomTextField extends StatelessWidget {
     this.controller, {
     this.varl = FPL.text,
     this.label = "",
-    this.fs = 12,
+    this.fs = 14,
     this.hasBottomPadding = true,
     this.fw = FontWeight.w300,
     this.col,

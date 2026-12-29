@@ -124,8 +124,11 @@ class DeliveryInfo extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Flexible(
-                    child: CodeText(delivery.truckno ?? "No vehicle",
-                        size: 16, color: Brand.blue),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: CodeText(delivery.truckno ?? "No vehicle",
+                          size: 16, color: Brand.blue),
+                    ),
                   ),
                 ],
               ),

@@ -33,7 +33,7 @@ abstract class AppColors {
   static Color get primaryColorBackground {
     return appService.isDarkMode.value
         ? const Color(0xFF10163F)
-        : const Color(0xFFF4EFE3);
+        : const Color(0xFFE9ECF5);
   }
 
   static Color get textColor {
@@ -57,24 +57,24 @@ abstract class AppColors {
   static Color get borderColor {
     return appService.isDarkMode.value
         ? const Color(0xFF2F3872)
-        : const Color(0xFFD8D0BD);
+        : const Color(0xFFC9CFE3);
   }
 
   static Color get disabledColor {
     return appService.isDarkMode.value
         ? const Color(0xFF6F77A8)
-        : const Color(0xFFC9C1AE);
+        : const Color(0xFF9BA3C2);
   }
 
   static Color get circleBorderColor {
     return appService.isDarkMode.value
         ? const Color(0xFF6F77A8)
-        : const Color(0xFFC9C1AE);
+        : const Color(0xFF9BA3C2);
   }
 
   // Convenience getters for common colors
   static Color get white {
-    return appService.isDarkMode.value ? const Color(0xFF1A2155) : const Color(0xFFFFFDF8);
+    return appService.isDarkMode.value ? const Color(0xFF1A2155) : const Color(0xFFFFFFFF);
   }
 
   static Color get black {
@@ -88,7 +88,7 @@ abstract class AppColors {
   static Color get textBorderColor {
     return appService.isDarkMode.value
         ? const Color(0xFF6F77A8)
-        : const Color(0xFFC9C1AE);
+        : const Color(0xFF9BA3C2);
   }
 
   static const int _primaryColorValue = 0xFFCF2233;
@@ -109,12 +109,12 @@ abstract class AppColors {
       static Color get cardBackground {
     return appService.isDarkMode.value
         ? const Color(0xFF1A2155)
-        : const Color(0xFFFFFDF8);
+        : const Color(0xFFFFFFFF);
   }
 
   static Color get surfaceColor {
     return appService.isDarkMode.value
         ? const Color(0xFF222A66)
-        : const Color(0xFFECE5D5);
+        : const Color(0xFFDCE1F0);
   }
 }

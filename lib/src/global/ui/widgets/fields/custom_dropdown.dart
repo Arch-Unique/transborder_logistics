@@ -87,7 +87,7 @@ class CustomDropdown<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = AppColors.borderColor;
+    final borderColor = AppColors.lightTextColor;
     final useBottomSheet = items.length > 10 || _isListType() || isMultiSelect;
     iconColor = iconColor ?? borderColor;
     selectedValue.value = value;
@@ -161,6 +161,8 @@ class CustomDropdown<T> extends StatelessWidget {
                       isCollapsed: true,
                     ),
                     style: TextStyle(
+                      // This style replaces the page's own, font included.
+                      fontFamily: Assets.appFontFamily,
                       fontSize: fontSize,
                       fontWeight: fontWeight,
                       overflow: TextOverflow.ellipsis,

@@ -380,7 +380,7 @@ class _LedgerState extends State<_Ledger> {
             TextButton(
               onPressed: () => AppDrawer.open(c, t.module!),
               child: AppText.medium("Open module",
-                  fontSize: 14, color: AppColors.accentColor),
+                  fontSize: 15, color: AppColors.textColor),
             ),
         ]),
         AppText.thin(t.goesTo, fontSize: 14, color: AppColors.lightTextColor),

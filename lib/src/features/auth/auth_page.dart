@@ -213,12 +213,15 @@ class _LoginFormState extends State<_LoginForm> {
           CurvedContainer(
             border: Border.all(color: AppColors.borderColor),
             radius: 14,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: CustomTextField(
               'Email or phone number',
               widget.controller.textControllers[0],
               prefix: HugeIcons.strokeRoundedUser,
               label: '',
+              fs: 16,
+              textAlign: TextAlign.start,
             ),
           ),
           const SizedBox(height: 20),
@@ -228,12 +231,15 @@ class _LoginFormState extends State<_LoginForm> {
           CurvedContainer(
             border: Border.all(color: AppColors.borderColor),
             radius: 14,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: CustomTextField(
               '••••',
               widget.controller.textControllers[1],
               prefix: HugeIcons.strokeRoundedLockPassword,
               label: '',
+              fs: 16,
+              textAlign: TextAlign.start,
               varl: FPL.password,
             ),
           ),
