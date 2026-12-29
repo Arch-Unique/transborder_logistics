@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:intl/intl.dart';
 import 'package:transborder_logistics/src/global/services/barrel.dart';
 import 'package:transborder_logistics/src/global/ui/ui_barrel.dart';
@@ -91,11 +94,7 @@ class AppRepo extends GetxController {
       },
     );
 
-    if (res.statusCode!.isSuccess()) {
-      return true;
-    }
-
-    return false;
+    return _check(res);
   }
 
   Future<bool> stopDelivery(
@@ -105,7 +104,6 @@ class AppRepo extends GetxController {
     List<String?> sd,
     List<String?> pics,
     List<List<String>?> recv,
-    
   ) async {
     final uri = "${AppUrls.deliveryURL}/deliveries/driver/$id";
 
@@ -120,22 +118,27 @@ class AppRepo extends GetxController {
       },
     );
 
-    if (res.statusCode!.isSuccess()) {
-      return true;
-    }
-
-    return false;
+    return _check(res);
   }
 
   Future<String?> uploadPhoto(String imagePath) async {
+    // XFile reads real paths and the blob: URLs browsers hand out.
+    return uploadBytes(
+      await XFile(imagePath).readAsBytes(),
+      filename: imagePath.split('/').last,
+    );
+  }
+
+  /// Uploads an image and returns its stored name, or null when it failed.
+  Future<String?> uploadBytes(
+    Uint8List bytes, {
+    String filename = "image.png",
+  }) async {
     final res = await apiService.post(
       "/upload/upload",
       data: d.FormData.fromMap({
         'type': 2,
-        'file': await d.MultipartFile.fromFile(
-          imagePath,
-          filename: imagePath.split('/').last,
-        ),
+        'file': d.MultipartFile.fromBytes(bytes, filename: filename),
       }),
     );
 
@@ -572,7 +575,7 @@ class AppRepo extends GetxController {
   /// (so the caller can tell "none yet" apart from "backend unreachable").
   Future<List<CommodityType>?> getCommodityTypes() async {
     try {
-      final res = await apiService.get("${AppUrls.utilsURL}/appinfo?page=1&pageSize=0");
+      final res = await apiService.get("${AppUrls.utilsURL}/appinfos?page=1&pageSize=0");
       if (!res.statusCode!.isSuccess()) return null;
       var data = res.data["data"];
       if (data is Map) data = data["data"];
@@ -593,14 +596,14 @@ class AppRepo extends GetxController {
 
   Future<bool> addCommodityType(String name) async {
     final res = await apiService.post(
-      "${AppUrls.utilsURL}/appinfo",
+      "${AppUrls.utilsURL}/appinfos",
       data: {"title": CommodityType.titleKey, "stringValue": name},
     );
     return _check(res);
   }
 
   Future<bool> deleteCommodityType(int id) async {
-    final res = await apiService.delete("${AppUrls.utilsURL}/appinfo/$id");
+    final res = await apiService.delete("${AppUrls.utilsURL}/appinfos/$id");
     return _check(res);
   }
 

@@ -103,6 +103,10 @@ class UniversalImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Picked in a browser: there is no file to open, only a URL.
+    if (url.startsWith('blob:')) {
+      return Image.network(url, fit: fit, height: height, width: width);
+    }
     return UtilFunctions.isFile(url)
         ? Image.file(
             File(url),
@@ -748,6 +752,8 @@ class _ChooseCamState extends State<ChooseCam> {
       finalImage = await _picker.pickImage(source: ImageSource.gallery);
     }
 
+    // Closing the camera or gallery without choosing gives null.
+    if (finalImage == null) return;
     String filepath = finalImage!.path;
 
     Get.back<String>(result: filepath);

@@ -25,6 +25,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:widgets_to_image/widgets_to_image.dart';
 
 import 'package:transborder_logistics/src/features/dashboard/controllers/var_controller.dart';
+import 'package:transborder_logistics/src/features/dashboard/views/driver/trip_actions.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/driver/var_form_screen.dart';
 import '../../../global/model/barrel.dart';
 import 'package:transborder_logistics/src/features/dashboard/models/var_data.dart';
@@ -1634,7 +1635,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
                                 .appRepo
                                 .cancelDelivery(
                               delivery.waybill,
-                              delivery.vehicleId,
+                              delivery.driverId,
                               delivery.id,
                             );
                             Get.back();
@@ -1642,7 +1643,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
                             Get.find<DashboardController>().refreshResource();
                             Get.back();
                           } catch (e) {
-                            print(e);
+                            Ui.showError(e.toString());
                           }
                         },
                       ),
@@ -1650,6 +1651,9 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
                   ),
               ],
             ),
+          if (appService.currentUser.value.role == 'driver' &&
+              delivery.isNotDelivered)
+            DriverTripButton(delivery),
           const SizedBox(height: 12),
           // Download / Share button
           SizedBox(

@@ -387,6 +387,12 @@ class Delivery implements Slugger {
         : g.map((e) => (nv.contains(h[g.indexOf(e)])) ? e : "").toList();
   }
 
+  /// Positions in [stops] that have no delivery time yet.
+  List<int> get pendingStopIndexes => [
+        for (var i = 0; i < stops.length; i++)
+          if (i >= stopsDate.length || stopsDate[i] == null) i,
+      ];
+
   /// Commodity lines for stop [i]. Trips created before per-facility
   /// commodities existed only carry one trip-wide commodity type and invoice
   /// number; those are shown against the first stop.
