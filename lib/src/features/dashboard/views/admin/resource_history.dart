@@ -774,7 +774,6 @@ class ResourceHistoryTable<T extends Slugger> extends StatelessWidget {
               fontSize: 14,
               color: const Color(0xFFE6E8F7),
               alignment: TextAlign.center,
-              maxlines: 2,
             );
           }),
         ),
