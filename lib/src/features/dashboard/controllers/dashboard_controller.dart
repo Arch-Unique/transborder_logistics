@@ -74,6 +74,90 @@ class DashboardController extends GetxController {
     curMode.value = 0;
   }
 
+  // ── Commodity types ──────────────────────────────────────────────────────
+  /// Used only until the user's own list can be loaded, and to seed an empty
+  /// list the first time. After that the saved list is the single source.
+  static const defaultCommodityTypes = [
+    "Drug Revolving Fund (DRF)",
+    "Basic Health Care Provision Fund (BHCPF)",
+    "Kano State Contributory Health Management Agency (KSCHMA)",
+    "Maternal & Child Health Care (MNCH)",
+    "Family Planning (FP)",
+    "IMPACT Project",
+  ];
+
+  /// Saved types, with ids so they can be removed.
+  RxList<CommodityType> savedCommodityTypes = <CommodityType>[].obs;
+
+  /// False when the saved list could not be loaded (backend not ready/offline).
+  RxBool commodityTypesLoaded = false.obs;
+
+  /// What the trip and VAR forms offer.
+  List<String> get commodityTypeNames {
+    if (!commodityTypesLoaded.value) return List.of(defaultCommodityTypes);
+    final seen = <String>{};
+    return savedCommodityTypes
+        .map((e) => e.name)
+        .where((n) => seen.add(n.toLowerCase()))
+        .toList();
+  }
+
+  Future<void> fetchCommodityTypes() async {
+    final c = await appRepo.getCommodityTypes();
+    if (c == null) {
+      commodityTypesLoaded.value = false;
+      return;
+    }
+    if (c.isEmpty) {
+      // First run: seed the previous fixed list so nobody loses their options.
+      // From here on they are ordinary, removable entries.
+      for (final n in defaultCommodityTypes) {
+        try {
+          await appRepo.addCommodityType(n);
+        } catch (_) {}
+      }
+      final again = await appRepo.getCommodityTypes();
+      if (again == null) {
+        commodityTypesLoaded.value = false;
+        return;
+      }
+      savedCommodityTypes.value = again;
+    } else {
+      savedCommodityTypes.value = c;
+    }
+    commodityTypesLoaded.value = true;
+  }
+
+  /// Returns an error message, or null on success.
+  Future<String?> addCommodityType(String raw) async {
+    final name = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.isEmpty) return "Enter a commodity type";
+    if (name.length > 120) return "Commodity type is too long";
+    if (commodityTypeNames.any((e) => e.toLowerCase() == name.toLowerCase())) {
+      return "\"$name\" already exists";
+    }
+    try {
+      await appRepo.addCommodityType(name);
+      await fetchCommodityTypes();
+      if (!commodityTypesLoaded.value) {
+        return "Saved, but the list could not be refreshed. Pull to refresh.";
+      }
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  Future<String?> removeCommodityType(CommodityType t) async {
+    try {
+      await appRepo.deleteCommodityType(t.id);
+      savedCommodityTypes.removeWhere((e) => e.id == t.id);
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
   Future<void> initApp() async {
     try {
       isLoading.value = true;
@@ -83,6 +167,7 @@ class DashboardController extends GetxController {
       await getVehicles();
       await getAllVarRecords();
       await getStateLocations();
+      await fetchCommodityTypes();
       isLoading.value = false;
     } catch (e) {
       // TODO
@@ -514,26 +599,26 @@ class DashboardController extends GetxController {
   Future<bool> addDelivery(
     String waybill,
     List<String> loc,
+    List<List<StopItem>> stopItems,
     int driver,
     int vehicle,
     String pickup,
     String truckno,
-    String invoiceno,
-    String commodityType,
     String deliveryType,
     String receiverPhone,
+    String receiverEmail,
   ) async {
     return await appRepo.addDelivery(
       waybill,
       driver,
       vehicle,
       loc,
+      stopItems,
       pickup,
       truckno,
-      invoiceno,
-      commodityType,
       deliveryType,
       receiverPhone,
+      receiverEmail,
     );
   }
 

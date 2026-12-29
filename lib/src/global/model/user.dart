@@ -299,6 +299,39 @@ class Vehicle implements Slugger {
       "$desc,${isActive ? "Active" : "Inactive"},${driver ?? "N/A"},$category";
 }
 
+/// One commodity line on a facility stop: what is being delivered there and
+/// the invoice it belongs to. A stop can carry several of these.
+class StopItem {
+  String type, invoiceNo;
+  StopItem({this.type = "", this.invoiceNo = ""});
+
+  bool get isEmpty => type.trim().isEmpty && invoiceNo.trim().isEmpty;
+
+  Map<String, dynamic> toJson() => {
+    "type": type.trim(),
+    "invoiceNo": invoiceNo.trim(),
+  };
+
+  factory StopItem.fromJson(dynamic e) {
+    if (e is Map) {
+      return StopItem(
+        type: (e["type"] ?? "").toString(),
+        invoiceNo: (e["invoiceNo"] ?? e["invoiceno"] ?? "").toString(),
+      );
+    }
+    return StopItem();
+  }
+}
+
+/// A user-managed commodity type, stored as one `appinfos` row
+/// (title = [titleKey], stringValue = the type's name).
+class CommodityType {
+  static const titleKey = "commodity_type";
+  final int id;
+  final String name;
+  CommodityType(this.id, this.name);
+}
+
 class Delivery implements Slugger {
   int id;
   int driverId, ownerId, vehicleId;
@@ -314,7 +347,10 @@ class Delivery implements Slugger {
   bool isCanceled;
   String? pickup, pickupName, pickupContact, pickupSignature, invoiceno;
   String? commodityType, deliveryType;
-  String? receiverPhone;
+  String? receiverPhone, receiverEmail;
+
+  /// Commodity lines per stop. Index-aligned with [stops].
+  List<List<StopItem>> stopItems;
 
   static const nv = [null, "", "[]", [], "null"];
 
@@ -349,6 +385,41 @@ class Delivery implements Slugger {
     return h.isEmpty
         ? stops
         : g.map((e) => (nv.contains(h[g.indexOf(e)])) ? e : "").toList();
+  }
+
+  /// Commodity lines for stop [i]. Trips created before per-facility
+  /// commodities existed only carry one trip-wide commodity type and invoice
+  /// number; those are shown against the first stop.
+  List<StopItem> itemsForStop(int i) {
+    if (i < stopItems.length && stopItems[i].any((e) => !e.isEmpty)) {
+      return stopItems[i].where((e) => !e.isEmpty).toList();
+    }
+    final hasNew = stopItems.any((l) => l.any((e) => !e.isEmpty));
+    if (!hasNew &&
+        i == 0 &&
+        ((commodityType?.isNotEmpty ?? false) ||
+            (invoiceno?.isNotEmpty ?? false))) {
+      return [StopItem(type: commodityType ?? "", invoiceNo: invoiceno ?? "")];
+    }
+    return [];
+  }
+
+  /// True once the trip carries per-facility commodity lines (trips created
+  /// before that only have the single trip-wide type/invoice).
+  bool get hasStopItems => stopItems.any((l) => l.any((e) => !e.isEmpty));
+
+  /// Unique commodity types on this trip, in order.
+  List<String> get allCommodityTypes {
+    final out = <String>[];
+    for (var i = 0; i < stops.length; i++) {
+      for (final it in itemsForStop(i)) {
+        if (it.type.isNotEmpty && !out.contains(it.type)) out.add(it.type);
+      }
+    }
+    if (out.isEmpty && (commodityType?.isNotEmpty ?? false)) {
+      out.add(commodityType!);
+    }
+    return out;
   }
 
   @override
@@ -394,7 +465,7 @@ class Delivery implements Slugger {
 
   @override
   String get slug =>
-      "$waybill,$driver,$owner,$pickup,${stops.toString()},$truckno,${items.toString()},$status,$commodityType,$deliveryType";
+      "$waybill,$driver,$owner,$pickup,${stops.toString()},$truckno,${items.toString()},$status,$commodityType,$deliveryType,$invoiceno,$receiverEmail,${stopItems.map((l) => l.map((e) => "${e.type}:${e.invoiceNo}").join("|")).join(";")}";
 
   Delivery({
     this.id = 0,
@@ -421,8 +492,30 @@ class Delivery implements Slugger {
     this.commodityType,
     this.deliveryType,
     this.receiverPhone,
+    this.receiverEmail,
+    this.stopItems = const [],
     required this.createdAt,
   });
+
+  /// `stopitems` arrives as a JSON string (like the other JSON columns) or,
+  /// depending on the endpoint, an already-decoded list. Never throws: a bad
+  /// value just means "no per-stop detail", so the trip still opens.
+  static List<List<StopItem>> _parseStopItems(dynamic raw) {
+    try {
+      if (raw == null) return [];
+      final d = raw is String ? (raw.isEmpty ? null : jsonDecode(raw)) : raw;
+      if (d is! List) return [];
+      return d
+          .map<List<StopItem>>(
+            (stop) => stop is List
+                ? stop.map<StopItem>((e) => StopItem.fromJson(e)).toList()
+                : <StopItem>[],
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
 
   factory Delivery.fromJson(Map<String, dynamic> json) {
     return Delivery(
@@ -444,7 +537,9 @@ class Delivery implements Slugger {
       commodityType: json["commoditytype"],
       deliveryType: json["deliverytype"],
       receiverPhone: json["receiverphone"],
-      
+      receiverEmail: json["receiveremail"],
+      stopItems: _parseStopItems(json["stopitems"]),
+
       picture: json["picture"] == null
           ? []
           : (jsonDecode(json["picture"]) as List<dynamic>?)
@@ -522,8 +617,11 @@ class Delivery implements Slugger {
           ? (formattedStopsDate.isNotEmpty ? formattedStopsDate.last ?? "" : "")
           : "",
       "Pictures": picturesJoined,
-      "Commodity Type": commodityType ?? "",
-      "Delivery Type": deliveryType ?? ""
+      "Commodity Type": allCommodityTypes.join(", "),
+      "Invoice No": invoiceno ?? "",
+      "Delivery Type": deliveryType ?? "",
+      "Receiver Phone": receiverPhone ?? "",
+      "Receiver Email": receiverEmail ?? ""
     };
   }
 }
