@@ -21,7 +21,7 @@ class AppDrawer extends StatelessWidget {
 
   static const _stops = <(String, List<(DashboardMode, String)>)>[
     ("Operations", [
-      (DashboardMode.dashboard, "Control room"),
+      (DashboardMode.dashboard, "Dashboard"),
       (DashboardMode.trips, "Trips"),
       (DashboardMode.tracking, "Tracking"),
       (DashboardMode.varRecords, "VAR records"),

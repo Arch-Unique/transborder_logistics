@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:transborder_logistics/src/features/tracking/trip_tracker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -436,6 +438,10 @@ class DashboardController extends GetxController {
     }
 
     allDeliveries.value = c;
+    if (appRepo.appService.currentUser.value.role == "driver" &&
+        Get.isRegistered<TripTracker>()) {
+      unawaited(Get.find<TripTracker>().sync(c));
+    }
     if (c.isEmpty) return true;
     _sortByDateTime(allDeliveries);
     return true;

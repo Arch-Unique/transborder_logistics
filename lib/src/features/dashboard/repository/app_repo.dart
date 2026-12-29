@@ -594,6 +594,13 @@ class AppRepo extends GetxController {
     }
   }
 
+  /// Registers what a spreadsheet holds. The server does all of it or nothing.
+  Future<Map> importMasterData(Map<String, dynamic> body) async {
+    final res = await apiService.post("${AppUrls.utilsURL}/import", data: body);
+    _check(res);
+    return res.data["data"] as Map;
+  }
+
   Future<bool> addManagedType(String key, String name) async {
     final res = await apiService.post(
       "${AppUrls.utilsURL}/appinfos",

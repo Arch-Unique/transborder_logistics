@@ -1,7 +1,7 @@
 name: transborder_logistics
 description: "A TBL Project."
 publish_to: 'none'
-version: 0.1.0+8
+version: 1.0.0+9
 
 environment:
   sdk: ^3.9.0
@@ -31,10 +31,12 @@ dependencies:
   path: ^1.9.1
   path_provider: ^2.1.5
   excel: ^4.0.6
+  # Reading spreadsheets: excel refuses files with styles it does not know.
+  archive: ^3.6.1
+  xml: ^6.5.0
   qr_flutter: ^4.1.0
   file_picker: ^10.3.6
   syncfusion_flutter_signaturepad: ^31.2.12
-  widgets_to_image: ^2.0.1
   pdf: ^3.11.1
   flutter_map: ^7.0.2
   latlong2: ^0.9.1

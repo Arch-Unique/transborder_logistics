@@ -4,6 +4,8 @@ import 'dart:developer';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:transborder_logistics/src/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:transborder_logistics/src/features/dashboard/repository/app_repo.dart';
+import 'package:transborder_logistics/src/features/tracking/live_fleet.dart';
+import 'package:transborder_logistics/src/features/tracking/trip_tracker.dart';
 import 'package:transborder_logistics/src/global/model/user.dart';
 import 'package:transborder_logistics/src/global/services/barrel.dart';
 import 'package:transborder_logistics/src/global/ui/ui_barrel.dart';
@@ -46,6 +48,8 @@ class AppService extends GetxService {
   Future<void> logout() async {
     // await apiService.post(AppUrls.logout);
     Get.find<DashboardController>().resetApp();
+    Get.find<LiveFleet>().reset();
+    await Get.find<TripTracker>().reset();
     await _logout();
   }
 

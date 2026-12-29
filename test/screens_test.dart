@@ -14,6 +14,15 @@ import 'package:transborder_logistics/src/features/dashboard/views/admin/master_
 import 'package:transborder_logistics/src/features/dashboard/views/admin/resource_history.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/driver/driver_home.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/shared.dart';
+import 'package:transborder_logistics/src/features/dashboard/views/admin/tracking_screen.dart';
+import 'package:transborder_logistics/src/features/dashboard/views/driver/trip_actions.dart';
+import 'package:transborder_logistics/src/features/importer/import_plan.dart';
+import 'package:transborder_logistics/src/features/importer/import_screen.dart';
+import 'package:transborder_logistics/src/features/importer/spreadsheet.dart';
+import 'package:transborder_logistics/src/features/tracking/live_fleet.dart';
+import 'package:transborder_logistics/src/features/tracking/tracking_banner.dart';
+import 'package:transborder_logistics/src/features/tracking/trip_tracker.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:transborder_logistics/src/global/model/barrel.dart';
 import 'package:transborder_logistics/src/global/services/barrel.dart';
 import 'package:transborder_logistics/src/src_barrel.dart';
@@ -95,6 +104,8 @@ void main() {
     final app = Get.put(AppService(), permanent: true);
     app.currentUser.value =
         User(id: 1, name: "Test Admin", role: "admin", location: "All");
+    Get.put(TripTracker(), permanent: true);
+    Get.put(LiveFleet(), permanent: true);
     Get.put(AppRepo(), permanent: true);
     c = Get.put(DashboardController(), permanent: true);
     Get.put(AuthController(), permanent: true);
@@ -250,6 +261,157 @@ void main() {
         WaybillDetailPage(c.allCustomerDeliveries[2]));
     await show(t, "driver_bar", const Size(300, 90),
         Center(child: BottomNavBar()));
+  });
+
+  testWidgets("the whole waybill fits the picture, on any screen", (t) async {
+    await show(t, "waybill_desk", const Size(1920, 1400),
+        WaybillDetailPage(c.allCustomerDeliveries[0]));
+    final sheet = t.getSize(find
+        .ancestor(
+            of: find.text("Precise. Progressive. People."),
+            matching: find.byType(RepaintBoundary))
+        .first);
+    expect(sheet.width, lessThanOrEqualTo(680));
+    for (final s in [sheet, const Size(396, 1100), const Size(680, 3000)]) {
+      final r = captureRatio(s);
+      expect(s.width * r, lessThanOrEqualTo(4000));
+      expect(s.height * r, lessThanOrEqualTo(4000));
+      expect(r, greaterThanOrEqualTo(1));
+    }
+  });
+
+  testWidgets("live tracking", (t) async {
+    final fleet = Get.find<LiveFleet>();
+    LivePosition at(int id, double lat, double lng, Duration age) =>
+        LivePosition(
+          deliveryId: id,
+          at: LatLng(lat, lng),
+          seen: DateTime.now().subtract(age),
+          driver: "Sample Driver $id",
+          waybill: "TBL/KN/12/26/010$id",
+          speed: 12,
+        );
+    fleet.positions.value = {
+      2: at(2, 11.2, 7.9, const Duration(seconds: 20)),
+      3: at(3, 9.6, 8.4, const Duration(minutes: 40)),
+    };
+    c.trackingFocusDelivery.value = c.allCustomerDeliveries[1];
+    await show(t, "tracking_desk", desk,
+        shell(DashboardMode.tracking, const TrackingScreen()));
+    fleet.trail.value = const [
+      LatLng(11.9, 8.5), LatLng(11.6, 8.3), LatLng(11.2, 7.9), //
+    ];
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text("43 km/h, just now"), findsWidgets);
+    expect(find.text("Last seen 40 min ago"), findsWidgets);
+    expect(find.text("Sample"), findsWidgets);
+    await t.pumpWidget(const SizedBox());
+    fleet.reset();
+    // The route lookups of the page give up.
+    await t.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets("the driver is told about sharing", (t) async {
+    final tracker = Get.find<TripTracker>();
+    await show(t, "start_trip", const Size(412, 420),
+        StartTripSheet(c.allCustomerDeliveries[0]));
+    tracker.state.value = TrackerState.notAllowed;
+    await show(t, "driver_banner", const Size(412, 160), const TrackingBanner());
+    expect(find.text("Share my location"), findsOneWidget);
+    tracker.state.value = TrackerState.idle;
+    await t.pump();
+    expect(find.text("Share my location"), findsNothing);
+  });
+
+  test("only readings that say something are kept", () {
+    bool keep(double m, int s, double a) => worthKeeping(
+        metres: m, since: Duration(seconds: s), accuracy: a);
+    expect(keep(300, 10, 8), isTrue);
+    expect(keep(8, 10, 8), isFalse);
+    expect(keep(40, 10, 60), isFalse, reason: "within the GPS error");
+    expect(keep(0, 130, 8), isTrue, reason: "sign of life");
+    expect(keep(5000, 10, 900), isFalse, reason: "a wild guess");
+  });
+
+  test("a spreadsheet is recognised and put in place", () {
+    const csv = "KANO STATE HEALTH FACILITIES 2026,,,,\n"
+        ",,,,\n"
+        "S/N,Name of Health Facility,LGA,Phone No,GPS Coordinates\n"
+        "1,Sample Hospital,Fagge,8030000001,\"12.0, 8.52\"\n"
+        "2,New General Hospital,Nasarawa,08030000002,\n"
+        "3,New Health Post,Fage,,\n"
+        "4,New Health Post,Fagge,,\n"
+        "5,,Fagge,,\n";
+    final plan = ImportPlan(
+        readSpreadsheet("facilities.csv", utf8.encode(csv)), importContext(c));
+    final sheet = plan.sheets.single;
+    expect(sheet.kind, ImportKind.facilities);
+    expect(sheet.rows.map((r) => r.state), [
+      RowState.exists, RowState.ready, RowState.ready, RowState.exists, //
+      RowState.problem,
+    ]);
+    final places = plan.toJson()["locations"] as List;
+    expect(places.first, containsPair("state", "Kano"));
+    expect(places.first, containsPair("type", "Hospital"));
+    expect(places.last, containsPair("lga", "Fagge"));
+    expect(sheet.rows.last.line, 8);
+  });
+
+  test("vehicles find a driver who is in the same file", () {
+    final plan = ImportPlan([
+      const SheetData("Fleet", [
+        ["Vehicle Reg No", "Make/Model", "Assigned Driver"],
+        ["KAN 555 AA", "Toyota Hilux", "Musa Sample"],
+        ["kan-123-xy", "Bus", ""],
+      ]),
+      const SheetData("Drivers", [
+        ["Driver Name", "GSM Number", "Email"],
+        ["Musa Sample", "2348031112222", "not-an-email"],
+        ["Sample Driver 1", "8000000001", ""],
+      ]),
+      const SheetData("Notes", [
+        ["Remember to call the office"],
+      ]),
+    ], importContext(c));
+    expect(plan.sheets.map((s) => s.kind),
+        [ImportKind.vehicles, ImportKind.people, null]);
+    final body = plan.toJson();
+    expect(body["vehicles"], hasLength(1));
+    expect(body["vehicles"][0], containsPair("driver", "Musa Sample"));
+    expect(body["vehicles"][0], containsPair("type", "Pickup"));
+    expect(body["users"], hasLength(1));
+    expect(body["users"][0], containsPair("phone", "08031112222"));
+    expect(body["users"][0], containsPair("role", "driver"));
+    expect(body["users"][0]["email"], isNull);
+  });
+
+  test("the template is read back as what it is", () {
+    final sheets = readSpreadsheet(
+        "t.xlsx", Uint8List.fromList(importTemplate()));
+    final plan = ImportPlan(sheets, importContext(c));
+    expect(plan.sheets.map((s) => s.kind).toSet(), ImportKind.values.toSet());
+    expect(() => readSpreadsheet("a.xls", Uint8List.fromList([0xD0, 0xCF])),
+        throwsA(contains("old Excel format")));
+  });
+
+  testWidgets("the import is shown before it is registered", (t) async {
+    await show(t, "import_start", desk, const ImportScreen());
+    final plan = ImportPlan([
+      const SheetData("Facilities", [
+        ["Facility", "Type", "LGA", "Remarks"],
+        ["Sample Hospital", "Hospital", "Fagge", ""],
+        ["Example Primary Health Centre", "Health Post", "Kumbotso", ""],
+        ["Example General Hospital", "", "Tarauni", "new"],
+        ["", "Clinic", "Fagge", ""],
+      ]),
+      const SheetData("Drivers", [
+        ["Name", "Phone"],
+        ["Example Driver", "8031112222"],
+      ]),
+    ], importContext(c));
+    await show(t, "import_desk", desk, ImportScreen(plan: plan));
+    expect(find.text("Register 3 records"), findsOneWidget);
+    await show(t, "import_phone", phone, ImportScreen(plan: plan));
   });
 
   test("a record already registered is refused, but stays editable", () {

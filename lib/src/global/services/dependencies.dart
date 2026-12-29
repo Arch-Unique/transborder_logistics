@@ -3,6 +3,8 @@ import 'package:transborder_logistics/src/features/dashboard/controllers/dashboa
 import 'package:transborder_logistics/src/features/dashboard/controllers/var_controller.dart';
 import 'package:transborder_logistics/src/global/controller/connection_controller.dart';
 import 'package:transborder_logistics/src/global/services/barrel.dart';
+import 'package:transborder_logistics/src/features/tracking/live_fleet.dart';
+import 'package:transborder_logistics/src/features/tracking/trip_tracker.dart';
 import 'package:get/get.dart';
 
 import '../../features/dashboard/repository/app_repo.dart';
@@ -27,6 +29,9 @@ class AppDependency {
       await versionService.init();
       return versionService;
     });
+
+    Get.put(TripTracker());
+    Get.put(LiveFleet());
 
     //repos
     Get.put(AppRepo());

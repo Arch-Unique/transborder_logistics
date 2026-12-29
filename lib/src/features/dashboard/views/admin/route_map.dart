@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:get/get.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:transborder_logistics/src/features/tracking/live_fleet.dart';
 import 'package:transborder_logistics/src/app/theme/colors.dart';
 import 'package:transborder_logistics/src/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:transborder_logistics/src/global/model/user.dart';
@@ -239,6 +240,14 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
                     ),
                   ],
                 ),
+              LiveLorries(
+                selected: _selectedDelivery?.id,
+                onTap: (p) {
+                  final trip = activeDeliveries
+                      .firstWhereOrNull((d) => d.id == p.deliveryId);
+                  if (trip != null) _onDeliveryTap(trip, locations);
+                },
+              ),
             ],
           ),
 

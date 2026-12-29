@@ -7,6 +7,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:transborder_logistics/src/app/theme/colors.dart';
 import 'package:transborder_logistics/src/features/dashboard/controllers/dashboard_controller.dart';
+import 'package:transborder_logistics/src/features/tracking/live_fleet.dart';
 import 'package:transborder_logistics/src/global/model/user.dart';
 import 'package:transborder_logistics/src/global/ui/ui_barrel.dart';
 import 'package:transborder_logistics/src/global/ui/widgets/text/app_text.dart';
@@ -30,6 +31,21 @@ class _TrackingScreenState extends State<TrackingScreen> {
   List<LatLng> _routePoints = [];
   bool _loadingRoute = false;
 
+  final fleet = Get.find<LiveFleet>();
+
+  /// Shows the trip's lorry and the path it has driven.
+  void _follow(Delivery trip) {
+    fleet.showTrail(trip.id);
+    final live = fleet.positions[trip.id];
+    if (live != null) _mapController.move(live.at, 14);
+  }
+
+  @override
+  void dispose() {
+    fleet.showTrail(null);
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -42,6 +58,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
       controller.trackingFocusDelivery.value = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _fetchRoute(focused);
+        _follow(focused);
       });
     }
   }
@@ -126,11 +143,14 @@ class _TrackingScreenState extends State<TrackingScreen> {
         if (_routePoints.isNotEmpty) {
           final lats = _routePoints.map((p) => p.latitude);
           final lngs = _routePoints.map((p) => p.longitude);
-          _mapController.move(
+          // A lorry on the road is more interesting than the whole route.
+          if (!fleet.positions.containsKey(delivery.id)) {
+            _mapController.move(
             LatLng(lats.reduce((a, b) => a + b) / lats.length,
                    lngs.reduce((a, b) => a + b) / lngs.length),
             9.0,
           );
+          }
         }
       }
     } catch (e) { print('Route error: $e'); }
@@ -428,11 +448,13 @@ class _TrackingScreenState extends State<TrackingScreen> {
             if (_selectedDelivery?.id == deliveries[i].id) {
               _selectedDelivery = null;
               _routePoints = [];
+              fleet.showTrail(null);
             } else {
               // Clear old route immediately, load new one
               _selectedDelivery = deliveries[i];
               _routePoints = [];
               _fetchRoute(deliveries[i]);
+              _follow(deliveries[i]);
             }
           });
         },
@@ -536,6 +558,22 @@ class _TrackingScreenState extends State<TrackingScreen> {
                   ),
                 ),
               ]),
+
+            // Last, so no facility covers a lorry.
+            LiveLorries(
+              selected: _selectedDelivery?.id,
+              onTap: (p) {
+                final trip = controller.allCustomerDeliveries
+                    .firstWhereOrNull((d) => d.id == p.deliveryId);
+                if (trip == null) return;
+                setState(() {
+                  _selectedDelivery = trip;
+                  _routePoints = [];
+                });
+                _fetchRoute(trip);
+                _follow(trip);
+              },
+            ),
           ],
         ),
 
@@ -686,22 +724,13 @@ class _TrackingScreenState extends State<TrackingScreen> {
                       ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.accentColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(3),
-                      border: Border.all(color: AppColors.accentColor.withOpacity(0.3)),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.gps_fixed, size: 12, color: AppColors.accentColor),
-                      const SizedBox(width: 4),
-                      AppText.medium('Driver GPS', fontSize: 10, color: AppColors.accentColor),
-                    ]),
-                  ),
+                  if (_selectedDelivery != null) _LiveNote(_selectedDelivery!),
                   const SizedBox(width: 8),
                   GestureDetector(
-                    onTap: () => setState(() { _selectedDelivery = null; _routePoints = []; }),
+                    onTap: () {
+                      fleet.showTrail(null);
+                      setState(() { _selectedDelivery = null; _routePoints = []; });
+                    },
                     child: Icon(Icons.close, size: 16, color: AppColors.lightTextColor),
                   ),
                 ],
@@ -878,6 +907,15 @@ class _TripCard extends StatelessWidget {
               ),
             ),
 
+            if (delivery.hasStarted && delivery.isNotDelivered)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _LiveNote(delivery),
+                ),
+              ),
+
             // Footer
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -922,6 +960,35 @@ class _TripCard extends StatelessWidget {
 // Helper widgets
 // ─────────────────────────────────────────────────────────────────────────────
 
+
+/// What is known about where a trip is now.
+class _LiveNote extends StatelessWidget {
+  const _LiveNote(this.trip);
+  final Delivery trip;
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+        final p = Get.find<LiveFleet>().positions[trip.id];
+        final live = p != null && p.isLive;
+        final text = p != null
+            ? p.summary
+            : trip.hasStarted && trip.isNotDelivered
+                ? "No position from the phone yet"
+                : "";
+        if (text.isEmpty) return const SizedBox();
+        return Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(live ? Icons.gps_fixed : Icons.gps_off,
+              size: 15,
+              color: live ? AppColors.green : AppColors.lightTextColor),
+          const SizedBox(width: 6),
+          Flexible(
+            child: AppText.medium(text,
+                fontSize: 13,
+                color: live ? AppColors.textColor : AppColors.lightTextColor),
+          ),
+        ]);
+      });
+}
 
 class _StatChip extends StatelessWidget {
   const _StatChip({required this.label, required this.value, required this.color});

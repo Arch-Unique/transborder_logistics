@@ -161,7 +161,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        AppText.bold('Control room', fontSize: 28),
+                        AppText.bold('Dashboard', fontSize: 28),
                         AppText.thin(
                           DateFormat('EEEE d MMMM yyyy').format(DateTime.now()),
                           fontSize: 14,

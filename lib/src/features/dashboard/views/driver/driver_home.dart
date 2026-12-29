@@ -5,6 +5,7 @@ import 'package:transborder_logistics/src/features/dashboard/controllers/dashboa
 import 'package:transborder_logistics/src/features/dashboard/views/admin/resource_history.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/shared.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/driver/var_list_screen.dart';
+import 'package:transborder_logistics/src/features/tracking/tracking_banner.dart';
 import 'package:transborder_logistics/src/global/ui/widgets/others/containers.dart';
 import 'package:transborder_logistics/src/global/services/barrel.dart';
 import 'package:transborder_logistics/src/src_barrel.dart';
@@ -68,7 +69,10 @@ class _DriverHomePageState extends State<DriverHomePage> {
           ),
         );
       }
-      return RefreshScrollView(
+      return Column(children: [
+        const TrackingBanner(),
+        Expanded(
+          child: RefreshScrollView(
         onExtend: () async {},
         onRefreshed: () async {
           await refreshDeliveries();
@@ -81,7 +85,9 @@ class _DriverHomePageState extends State<DriverHomePage> {
             return DeliveryInfo(controller.undeliveredDeliveries[i]);
           },
         ),
-      );
+      ),
+        ),
+      ]);
     });
   }
 }

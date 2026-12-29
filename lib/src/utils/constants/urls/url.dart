@@ -7,4 +7,5 @@ abstract class AppUrls {
   static const deliveryURL = "/delivery";
   static const utilsURL = "/utils";
   static const varURL = "/api/var";
+  static const trackingURL = "/tracking";
 }

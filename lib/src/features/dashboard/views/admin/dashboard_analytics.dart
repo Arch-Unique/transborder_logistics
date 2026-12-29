@@ -228,7 +228,7 @@ class _Yard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AppText.thin('$free free, $busy on a trip', fontSize: 13),
+            AppText.thin('$free free, $busy with an open trip', fontSize: 13),
             const SizedBox(height: 8),
             Expanded(
               child: SingleChildScrollView(
@@ -239,7 +239,7 @@ class _Yard extends StatelessWidget {
                     for (final d in controller.allAvailableDrivers)
                       _lorry(d.name, "free", Brand.leaf),
                     for (final d in controller.allUnavailableDrivers)
-                      _lorry(d.name, "on a trip",
+                      _lorry(d.name, "has an open trip",
                           AppColors.lightTextColor.withValues(alpha: 0.45)),
                   ],
                 ),
