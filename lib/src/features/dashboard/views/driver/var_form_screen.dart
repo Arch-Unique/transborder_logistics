@@ -173,14 +173,7 @@ List<Widget> buildVarFormFields(BuildContext context) {
         Ui.boxHeight(8),
         Obx(
           () => CustomDropdown.city(
-            cities: [
-              "Drug Revolving Fund (DRF)",
-              "Basic Health Care Provision Fund (BHCPF)",
-              "Kano State Contributory Health Management Agency (KSCHMA)",
-              "Maternal & Child Health Care (MNCH)",
-              "Family Planning (FP)",
-              "IMPACT Project",
-            ],
+            cities: Get.find<DashboardController>().commodityTypeNames,
             hint: "Add Commodity Type",
             label: "Commodity Type",
             selectedValue: controller.commodityType.value.isEmpty
