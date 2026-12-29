@@ -770,7 +770,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
     return Container(
       margin: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.primaryColorBackground,
+        color: AppColors.paper,
         borderRadius: BorderRadius.circular(3),
         border: Border.all(color: AppColors.borderColor),
         boxShadow: [
@@ -856,26 +856,31 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
   Widget _buildWaybillId(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      color: AppColors.surfaceColor,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CodeText(delivery.waybill,
-                    size: 28, color: AppColors.textColor),
-                AppText.thin(
+          // The number is what people read out, so it is never cut off.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: CodeText(delivery.waybill,
+                size: 32, color: AppColors.textColor),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: AppText.thin(
                   '${delivery.allCommodityTypes.isNotEmpty ? delivery.allCommodityTypes.join(", ") : "General Cargo"}'
                   ' · Issued ${delivery.created.split(' ').first}',
                   fontSize: 13,
                   color: AppColors.lightTextColor,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              Stamp.status(_statusLabel, size: 15),
+            ],
           ),
-          const SizedBox(width: 10),
-          Stamp.status(_statusLabel, size: 15),
         ],
       ),
     );
@@ -889,7 +894,6 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      color: AppColors.surfaceColor,
       child: Row(
         children: List.generate(steps.length * 2 - 1, (i) {
           if (i.isOdd) {
@@ -2571,7 +2575,7 @@ class AddResource<T> extends StatelessWidget {
     return SingleChildScrollView(
       child: AppBottomSheet(
         obj == null ? "Add $title" : "Edit $title",
-        obj == null ? "Add" : "Edit",
+        obj == null ? "Add" : "Save",
         onTap: () async {
           try {
             final duplicate = controller.duplicateOf(

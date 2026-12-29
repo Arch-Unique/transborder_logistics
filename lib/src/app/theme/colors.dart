@@ -36,6 +36,13 @@ abstract class AppColors {
         : const Color(0xFFE9ECF5);
   }
 
+  /// The sheet a waybill is printed on.
+  static Color get paper {
+    return appService.isDarkMode.value
+        ? const Color(0xFF1A2155)
+        : const Color(0xFFF4EFE3);
+  }
+
   static Color get textColor {
     return appService.isDarkMode.value
         ? const Color(0xFFF6F2E8)

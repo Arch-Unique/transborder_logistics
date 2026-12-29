@@ -22,12 +22,6 @@ jobs:
       # Pictures of the main screens with sample records, for review.
       - run: flutter test test/screens_test.dart --dart-define=shots=true --update-goldens
         if: always()
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screens
-          path: test/shots
-          retention-days: 7
       # Same command as the production deploy.
       - run: flutter build web --wasm --release --pwa-strategy=none
       - name: The versioned build starts in a browser
@@ -35,13 +29,19 @@ jobs:
           bash tool/version_web_build.sh build/web
           python3 -m http.server 8080 -d build/web 2> /tmp/web.log &
           sleep 2
-          google-chrome --headless=new --no-sandbox --enable-unsafe-swiftshader \
-            --virtual-time-budget=30000 --dump-dom http://localhost:8080/ > /tmp/dom.html || true
+          pip install -q playwright
+          mkdir -p test/shots
+          python3 tool/check_web_start.py http://localhost:8080/ test/shots/real_web.png
           cat /tmp/web.log
           grep -E 'GET /v[0-9]+/main\.dart\.(wasm|js) .* 200' /tmp/web.log
           grep -E 'GET /v[0-9]+/assets/FontManifest\.json .* 200' /tmp/web.log
           ! grep -E 'GET /(main\.dart|assets/)' /tmp/web.log
-          grep -qE 'flutter-view|flt-glass-pane' /tmp/dom.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: test/shots
+          retention-days: 7
 
   # The real release build (shrinking included), signed with a throwaway key.
   # The result is for trying out on a phone, not for the store: it cannot

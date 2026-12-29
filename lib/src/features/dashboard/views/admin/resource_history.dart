@@ -621,7 +621,7 @@ class ResourceHistoryRowItem extends StatelessWidget {
               ? BorderSide.none
               : BorderSide(color: AppColors.borderColor),
         ),
-        color: isHeader ? Brand.indigo : AppColors.primaryColorBackground,
+        color: isHeader ? Brand.indigo : AppColors.white,
       ),
       child: isFooter
           ? footer

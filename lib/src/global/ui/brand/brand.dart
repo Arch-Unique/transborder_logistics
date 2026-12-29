@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/colors.dart';
+
 /// The TBL look. Everything here comes from the company itself: the angled cuts
 /// of the logo, the paper waybill with its rubber stamps, and the road.
 abstract class Brand {
@@ -73,8 +75,17 @@ class Stamp extends StatelessWidget {
         _ => status,
       };
 
-  factory Stamp.status(String status, {double size = 12}) =>
-      Stamp(wordFor(status), colorOf(status), size: size);
+  factory Stamp.status(String status, {double size = 12}) {
+    final color = colorOf(status);
+    return Stamp(
+      wordFor(status),
+      // Darker ink on light pages, so it can be read.
+      AppColors.appService.isDarkMode.value
+          ? color
+          : Color.lerp(color, Colors.black, 0.3)!,
+      size: size,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

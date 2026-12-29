@@ -67,7 +67,10 @@ Future<void> show(WidgetTester t, String name, Size size, Widget child,
     }
   });
   await t.pump(const Duration(seconds: 1));
-  await t.pump(const Duration(seconds: 3));
+  // Sections of the waybill come in one after the other.
+  for (var i = 0; i < 6; i++) {
+    await t.pump(const Duration(seconds: 1));
+  }
   if (shots) {
     await expectLater(
         find.byType(MaterialApp), matchesGoldenFile("shots/$name.png"));
