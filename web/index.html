@@ -151,7 +151,14 @@
   
   
   
-  <script src="flutter_bootstrap.js" async=""></script>
+  <script>
+    // Never from a cache: this small file says which build to load.
+    (function () {
+      var s = document.createElement('script');
+      s.src = 'flutter_bootstrap.js?t=' + Date.now();
+      document.body.appendChild(s);
+    })();
+  </script>
 
 
 </body></html>

@@ -21,6 +21,18 @@ jobs:
       - run: flutter test
       # Same command as the production deploy.
       - run: flutter build web --wasm --release --pwa-strategy=none
+      - name: The versioned build starts in a browser
+        run: |
+          bash tool/version_web_build.sh build/web
+          python3 -m http.server 8080 -d build/web 2> /tmp/web.log &
+          sleep 2
+          google-chrome --headless=new --no-sandbox --enable-unsafe-swiftshader \
+            --virtual-time-budget=30000 --dump-dom http://localhost:8080/ > /tmp/dom.html || true
+          cat /tmp/web.log
+          grep -E 'GET /v[0-9]+/main\.dart\.(wasm|js) .* 200' /tmp/web.log
+          grep -E 'GET /v[0-9]+/assets/FontManifest\.json .* 200' /tmp/web.log
+          ! grep -E 'GET /(main\.dart|assets/)' /tmp/web.log
+          grep -qE 'flutter-view|flt-glass-pane' /tmp/dom.html
 
   # The real release build (shrinking included), signed with a throwaway key.
   # The result is for trying out on a phone, not for the store: it cannot

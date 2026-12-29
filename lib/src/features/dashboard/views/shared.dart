@@ -3126,7 +3126,6 @@ class AddResource<T> extends StatelessWidget {
               });
               return Column(children: cards);
             }),
-            Ui.boxHeight(8),
             Align(
               alignment: Alignment.centerRight,
               child: InkWell(
@@ -3144,7 +3143,6 @@ class AddResource<T> extends StatelessWidget {
                 ),
               ),
             ),
-            Ui.boxHeight(8),
             Obx(() {
               print(driverVehicle.value);
               return CustomDropdown.city(

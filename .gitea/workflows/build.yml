@@ -27,7 +27,9 @@ jobs:
       # --pwa-strategy=none stops shipping a service worker, so deploys are
       # picked up on reload instead of being served from its cache.
       - name: Build Web (wasm, release)
-        run: flutter build web --wasm --release --pwa-strategy=none
+        run: |
+          flutter build web --wasm --release --pwa-strategy=none
+          bash tool/version_web_build.sh build/web
 
       - name: Deploy to /root/projects
         run: |
@@ -45,8 +47,15 @@ jobs:
           rm -rf "${DEST}/web"
           cp -r build/web "${DEST}/web"
 
-          rm -rf /home/tbl.ng/public_html/app
-          cp -r build/web /home/tbl.ng/public_html/app
+          # Keep two weeks of earlier builds for tabs that are still open.
+          # cp -a keeps their dates, which is what the age is judged by.
+          LIVE=/home/tbl.ng/public_html/app
+          if [ -d "$LIVE" ]; then
+            find "$LIVE" -maxdepth 1 -type d -name 'v20*' -mtime -14 \
+              -exec cp -a {} build/web/ \;
+          fi
+          rm -rf "$LIVE"
+          cp -a build/web "$LIVE"
 
           echo "Deployed to ${DEST}"
 

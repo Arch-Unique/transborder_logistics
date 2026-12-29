@@ -30,7 +30,11 @@ class VersionService extends GetxService {
 
   /// Resolved against the page URL, not the API host, so it works under any
   /// base href (the app is served from /app on tbl.ng).
-  String get _target => Uri.base.resolve('flutter_bootstrap.js').toString();
+  ///
+  /// The time keeps Cloudflare from answering with a copy up to 4 hours old.
+  String get _target => Uri.base
+      .resolve('flutter_bootstrap.js?t=${DateTime.now().millisecondsSinceEpoch}')
+      .toString();
 
   Future<VersionService> init() async {
     if (!kIsWeb) return this;
