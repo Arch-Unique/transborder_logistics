@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -48,6 +50,9 @@ class DashboardController extends GetxController {
   final appRepo = Get.find<AppRepo>();
   final isLoading = false.obs;
 
+  /// Why the driver's trips could not be loaded; empty when they were.
+  final tripsError = "".obs;
+
   void resetApp() {
     allCustomers.clear();
     allDrivers.clear();
@@ -58,6 +63,8 @@ class DashboardController extends GetxController {
     allLocation.clear();
     allCustomerDeliveries.clear();
     allStateLocations.clear();
+    allVarRecords.clear();
+    tripsError.value = "";
     currentDelivery.value = Delivery(createdAt: DateTime.now());
     curLoc.value = "All";
     curPaginatorPage.value = 1;
@@ -74,20 +81,113 @@ class DashboardController extends GetxController {
     curMode.value = 0;
   }
 
-  Future<void> initApp() async {
-    try {
-      isLoading.value = true;
-      await getAllCustomerDelivery();
-      await getAllCustomers();
-      await getLocations();
-      await getVehicles();
-      await getAllVarRecords();
-      await getStateLocations();
-      isLoading.value = false;
-    } catch (e) {
-      // TODO
-      print(e);
+  // ── Commodity types ──────────────────────────────────────────────────────
+  /// Used only until the user's own list can be loaded, and to seed an empty
+  /// list the first time. After that the saved list is the single source.
+  static const defaultCommodityTypes = [
+    "Drug Revolving Fund (DRF)",
+    "Basic Health Care Provision Fund (BHCPF)",
+    "Kano State Contributory Health Management Agency (KSCHMA)",
+    "Maternal & Child Health Care (MNCH)",
+    "Family Planning (FP)",
+    "IMPACT Project",
+  ];
+
+  /// Saved types, with ids so they can be removed.
+  RxList<CommodityType> savedCommodityTypes = <CommodityType>[].obs;
+
+  /// False when the saved list could not be loaded (backend not ready/offline).
+  RxBool commodityTypesLoaded = false.obs;
+
+  /// What the trip and VAR forms offer.
+  List<String> get commodityTypeNames {
+    if (!commodityTypesLoaded.value) return List.of(defaultCommodityTypes);
+    final seen = <String>{};
+    return savedCommodityTypes
+        .map((e) => e.name)
+        .where((n) => seen.add(n.toLowerCase()))
+        .toList();
+  }
+
+  Future<void> fetchCommodityTypes() async {
+    final c = await appRepo.getCommodityTypes();
+    if (c == null) {
+      commodityTypesLoaded.value = false;
+      return;
     }
+    if (c.isEmpty) {
+      // First run: seed the previous fixed list so nobody loses their options.
+      // From here on they are ordinary, removable entries.
+      for (final n in defaultCommodityTypes) {
+        try {
+          await appRepo.addCommodityType(n);
+        } catch (_) {}
+      }
+      final again = await appRepo.getCommodityTypes();
+      if (again == null) {
+        commodityTypesLoaded.value = false;
+        return;
+      }
+      savedCommodityTypes.value = again;
+    } else {
+      savedCommodityTypes.value = c;
+    }
+    commodityTypesLoaded.value = true;
+  }
+
+  /// Returns an error message, or null on success.
+  Future<String?> addCommodityType(String raw) async {
+    final name = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.isEmpty) return "Enter a commodity type";
+    if (name.length > 120) return "Commodity type is too long";
+    if (commodityTypeNames.any((e) => e.toLowerCase() == name.toLowerCase())) {
+      return "\"$name\" already exists";
+    }
+    try {
+      await appRepo.addCommodityType(name);
+      await fetchCommodityTypes();
+      if (!commodityTypesLoaded.value) {
+        return "Saved, but the list could not be refreshed. Pull to refresh.";
+      }
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  Future<String?> removeCommodityType(CommodityType t) async {
+    try {
+      await appRepo.deleteCommodityType(t.id);
+      savedCommodityTypes.removeWhere((e) => e.id == t.id);
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  /// Loads everything the admin screens need. One failing list does not stop
+  /// the others, and keeps what it already had.
+  Future<void> initApp() async {
+    isLoading.value = true;
+    Object? failure;
+    final loads = <Future<void> Function()>[
+      getAllCustomerDelivery,
+      getAllCustomers,
+      getLocations,
+      getVehicles,
+      getAllVarRecords,
+      getStateLocations,
+      fetchCommodityTypes,
+    ];
+    for (final load in loads) {
+      try {
+        await load();
+      } catch (e) {
+        failure ??= e;
+      }
+    }
+    isLoading.value = false;
+    if (failure != null) Ui.showError("Could not load everything: $failure");
   }
 
   void gotoNextPage() {
@@ -182,7 +282,7 @@ class DashboardController extends GetxController {
   Future<void> getAllVarRecords() async {
     try {
       final apiService = Get.find<DioApiService>();
-      final res = await apiService.get(AppUrls.varURL);
+      final res = await apiService.get("${AppUrls.varURL}?page=1&limit=0");
       if (res.statusCode != null &&
           res.statusCode! >= 200 &&
           res.statusCode! < 300) {
@@ -238,7 +338,15 @@ class DashboardController extends GetxController {
   }
 
   Future<bool> getCustomerDelivery() async {
-    final c = await appRepo.getCustomersDelivery();
+    final List<Delivery> c;
+    try {
+      c = await appRepo.getCustomersDelivery();
+      tripsError.value = "";
+    } catch (e) {
+      // Keep the trips already on screen: no network is not "no trips".
+      tripsError.value = e.toString();
+      return false;
+    }
 
     allDeliveries.value = c;
     if (c.isEmpty) return true;
@@ -254,13 +362,17 @@ class DashboardController extends GetxController {
     return await appRepo.startDelivery(id, dm.waybill, dm.driverId);
   }
 
+  /// Marks stop [i] of a trip as delivered, with its proof of delivery.
+  ///
+  /// Throws when the photo or signature cannot be uploaded, so a stop is never
+  /// recorded as delivered without its proof.
   Future<bool> stopDelivery(
     int id,
     int i,
     String pic,
     String picName,
     String picContact,
-    String sig,
+    Uint8List sig,
   ) async {
     final dm = undeliveredDeliveries.where((test) => test.id == id).firstOrNull;
     if (dm == null) {
@@ -312,11 +424,13 @@ class DashboardController extends GetxController {
     List<String?> pics = List.from(ops);
     List<List<String>?> recvs = List.from(ors);
 
-    ssd[i] = DateFormat("yyyy-MM-dd HH:mm:ss").format(DateTime.now());
     final upic = await uploadImage(pic);
-    final usig = await uploadImage(sig);
+    if (upic == null) throw "Could not upload the photo. Please try again";
+    final usig = await appRepo.uploadBytes(sig, filename: "signature.png");
+    if (usig == null) throw "Could not upload the signature. Please try again";
+    ssd[i] = DateFormat("yyyy-MM-dd HH:mm:ss").format(DateTime.now());
     pics[i] = upic;
-    recvs[i] = [picName, picContact, usig ?? ""];
+    recvs[i] = [picName, picContact, usig];
     return await appRepo.stopDelivery(
       id,
       dm.waybill,
@@ -514,26 +628,26 @@ class DashboardController extends GetxController {
   Future<bool> addDelivery(
     String waybill,
     List<String> loc,
+    List<List<StopItem>> stopItems,
     int driver,
     int vehicle,
     String pickup,
     String truckno,
-    String invoiceno,
-    String commodityType,
     String deliveryType,
     String receiverPhone,
+    String receiverEmail,
   ) async {
     return await appRepo.addDelivery(
       waybill,
       driver,
       vehicle,
       loc,
+      stopItems,
       pickup,
       truckno,
-      invoiceno,
-      commodityType,
       deliveryType,
       receiverPhone,
+      receiverEmail,
     );
   }
 

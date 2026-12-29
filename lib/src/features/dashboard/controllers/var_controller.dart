@@ -108,7 +108,8 @@ class VarController extends GetxController {
     
     pickup.value = d.pickup ?? '';
     stops.value = List.from(d.stops);
-    commodityType.value = d.commodityType ?? '';
+    commodityType.value =
+        d.allCommodityTypes.isNotEmpty ? d.allCommodityTypes.first : '';
     truckNo.text = d.truckno ?? '';
 
     final dashCtrl = Get.find<DashboardController>();
@@ -221,7 +222,9 @@ class VarController extends GetxController {
       if (stops.isEmpty || (stops.length == 1 && stops.first.isEmpty)) {
         stops.value = List.from(delivery.stops);
       }
-      commodityType.value = delivery.commodityType ?? commodityType.value;
+      if (delivery.allCommodityTypes.isNotEmpty) {
+        commodityType.value = delivery.allCommodityTypes.first;
+      }
       truckNo.text = delivery.truckno ?? '';
     }
 

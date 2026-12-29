@@ -25,6 +25,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:widgets_to_image/widgets_to_image.dart';
 
 import 'package:transborder_logistics/src/features/dashboard/controllers/var_controller.dart';
+import 'package:transborder_logistics/src/features/dashboard/views/driver/trip_actions.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/driver/var_form_screen.dart';
 import '../../../global/model/barrel.dart';
 import 'package:transborder_logistics/src/features/dashboard/models/var_data.dart';
@@ -86,9 +87,9 @@ class DeliveryInfo extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       AppText.bold('#${delivery.waybill}', fontSize: 13),
-                      if (delivery.commodityType?.isNotEmpty ?? false)
+                      if (delivery.allCommodityTypes.isNotEmpty)
                         AppText.thin(
-                          delivery.commodityType!,
+                          delivery.allCommodityTypes.join(", "),
                           fontSize: 10,
                           color: AppColors.lightTextColor,
                           maxlines: 1,
@@ -914,7 +915,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
             _buildTripDetails(context),
             _buildDivider(),
             _buildRouteTimeline(),
-            if ((delivery.commodityType?.isNotEmpty ?? false) || delivery.items.isNotEmpty) ...[
+            if (delivery.allCommodityTypes.isNotEmpty || delivery.items.isNotEmpty) ...[
               _buildDivider(),
               _buildCommoditySection(),
             ],
@@ -989,7 +990,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
                     fontSize: 18),
                 const SizedBox(height: 3),
                 AppText.thin(
-                  '${delivery.commodityType?.isNotEmpty ?? false ? delivery.commodityType! : "General Cargo"}'
+                  '${delivery.allCommodityTypes.isNotEmpty ? delivery.allCommodityTypes.join(", ") : "General Cargo"}'
                   ' · Issued ${delivery.created.split(' ').first}',
                   fontSize: 11,
                   color: AppColors.lightTextColor,
@@ -1131,20 +1132,39 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
             Row(
               children: [
                 Expanded(child: _infoBlock('Pickup Date', delivery.start.split(' ').first)),
-                if (delivery.invoiceno?.isNotEmpty ?? false)
+                // Trips with per-facility commodities list their invoices
+                // against each stop in the Commodity section instead.
+                if (!delivery.hasStopItems &&
+                    (delivery.invoiceno?.isNotEmpty ?? false))
                   Expanded(child: _infoBlock('Invoice No.', delivery.invoiceno!)),
                 if (delivery.deliveryType?.isNotEmpty ?? false)
                   Expanded(child: _infoBlock('Delivery Type', delivery.deliveryType!)),
               ],
             ),
           ],
-          if (delivery.receiverPhone?.isNotEmpty ?? false) ...[
+          if ((delivery.receiverPhone?.isNotEmpty ?? false) ||
+              (delivery.receiverEmail?.isNotEmpty ?? false)) ...[
             const SizedBox(height: 12),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: _infoBlock('Receiver Phone', delivery.receiverPhone!)),
-                const Expanded(child: SizedBox()),
-                const Expanded(child: SizedBox()),
+                Expanded(
+                  child: _infoBlock(
+                    'Receiver Phone',
+                    (delivery.receiverPhone?.isNotEmpty ?? false)
+                        ? delivery.receiverPhone!
+                        : 'N/A',
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: _infoBlock(
+                    'Receiver Email',
+                    (delivery.receiverEmail?.isNotEmpty ?? false)
+                        ? delivery.receiverEmail!
+                        : 'N/A',
+                  ),
+                ),
               ],
             ),
           ],
@@ -1348,14 +1368,64 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
         children: [
           _sectionLabel('Commodity'),
           const SizedBox(height: 12),
-          if (delivery.commodityType?.isNotEmpty ?? false)
+          if (delivery.hasStopItems)
+            // New style: each facility with its commodities and invoices.
+            ...List.generate(delivery.stops.length, (i) {
+              final its = delivery.itemsForStop(i);
+              if (its.isEmpty) return const SizedBox();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppText.medium(delivery.stops[i], fontSize: 12),
+                    const SizedBox(height: 6),
+                    ...its.map(
+                      (it) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryColor.withOpacity(0.08),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: AppText.medium(
+                                it.type.isEmpty ? "Unspecified" : it.type,
+                                fontSize: 12,
+                                color: AppColors.primaryColor,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: AppText.thin(
+                                it.invoiceNo.isEmpty
+                                    ? ""
+                                    : "Invoice ${it.invoiceNo}",
+                                fontSize: 11,
+                                color: AppColors.lightTextColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            })
+          else if (delivery.allCommodityTypes.isNotEmpty)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: AppColors.primaryColor.withOpacity(0.08),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: AppText.medium(delivery.commodityType!,
+              child: AppText.medium(delivery.allCommodityTypes.join(", "),
                   fontSize: 12, color: AppColors.primaryColor),
             ),
         ],
@@ -1565,7 +1635,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
                                 .appRepo
                                 .cancelDelivery(
                               delivery.waybill,
-                              delivery.vehicleId,
+                              delivery.driverId,
                               delivery.id,
                             );
                             Get.back();
@@ -1573,7 +1643,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
                             Get.find<DashboardController>().refreshResource();
                             Get.back();
                           } catch (e) {
-                            print(e);
+                            Ui.showError(e.toString());
                           }
                         },
                       ),
@@ -1581,6 +1651,9 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
                   ),
               ],
             ),
+          if (appService.currentUser.value.role == 'driver' &&
+              delivery.isNotDelivered)
+            DriverTripButton(delivery),
           const SizedBox(height: 12),
           // Download / Share button
           SizedBox(
@@ -2281,12 +2354,14 @@ class ProfilePage extends StatelessWidget {
                           if (tecs[0].text == tecs[1].text &&
                               tecs[0].text.length == 4) {
                             //change password
-                            final b = await Get.find<DashboardController>()
-                                .appRepo
-                                .resetPassword(tecs[0].text);
-                            if (b) {
+                            try {
+                              await Get.find<DashboardController>()
+                                  .appRepo
+                                  .resetPassword(tecs[0].text);
                               Get.back();
-                              Ui.showInfo("PIn Successfully changed");
+                              Ui.showInfo("PIN successfully changed");
+                            } catch (e) {
+                              Ui.showError(e.toString());
                             }
                           } else {
                             Ui.showError("PIN does not match");
@@ -2456,7 +2531,10 @@ class AddResource<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = Get.find<DashboardController>();
+    // Facility name per stop (kept flat: the rest of the app indexes into it)
+    // and, index-aligned with it, the commodity lines for that stop.
     RxList<String> facilities = <String>[].obs;
+    final RxList<List<_ItemDraft>> itemDrafts = <List<_ItemDraft>>[].obs;
     Rx<User> curDriver = User().obs;
     RxBool isActive = false.obs;
     RxBool driverVehicle = false.obs;
@@ -2524,14 +2602,22 @@ class AddResource<T> extends StatelessWidget {
       if (title.toLowerCase() == "trips") {
         final delivery = obj as Delivery;
         tecs[0].text = delivery.pickup ?? "";
-        facilities.value = delivery.stops;
+        facilities.value = delivery.stops.isEmpty
+            ? [""]
+            : List<String>.from(delivery.stops);
+        itemDrafts.value = List.generate(facilities.length, (i) {
+          final rows = delivery
+              .itemsForStop(i)
+              .map((e) => _ItemDraft(type: e.type, invoiceNo: e.invoiceNo))
+              .toList();
+          return rows.isEmpty ? [_ItemDraft()] : rows;
+        });
         tecs[2].text = delivery.driver ?? "";
         tecs[3].text = delivery.truckno ?? "";
         tecs[4].text = delivery.waybill;
-        tecs[1].text = delivery.invoiceno ?? "";
-        tecs[5].text = delivery.commodityType ?? "Drug Revolving Fund (DRF)";
         tecs[6].text = delivery.deliveryType ?? "Last Mile Delivery (LMD)";
         tecs[7].text = delivery.receiverPhone ?? "";
+        tecs[8].text = delivery.receiverEmail ?? "";
       }
 
       if (title.toLowerCase() == "var records") {
@@ -2562,8 +2648,11 @@ class AddResource<T> extends StatelessWidget {
             )
             .then((v) {
               tecs[4].text = v;
-            });
+            }, onError: (e) => Ui.showError("No waybill number: $e"));
         facilities.value = [""];
+        itemDrafts.value = [
+          [_ItemDraft()],
+        ];
       }
     }
 
@@ -2574,50 +2663,86 @@ class AddResource<T> extends StatelessWidget {
         onTap: () async {
           try {
             if (title.toLowerCase() == "trips") {
-              if (UtilFunctions.validateTecs(tecs.sublist(0, 4))) {
-                if (obj == null) {
-                  //add trip
-                  await controller.addDelivery(
-                    tecs[4].text,
-                    facilities,
-                    controller.allDrivers
-                        .firstWhere((d) => d.name == tecs[2].text)
-                        .id,
-                    controller.allVehicles
-                        .firstWhere((v) => v.desc == tecs[3].text)
-                        .id,
-                    tecs[0].text,
-                    tecs[3].text,
-                    tecs[1].text,
-                    tecs[5].text,
-                    tecs[6].text,
-                    tecs[7].text,
-                  );
-                } else {
-                  //edit trip
-                  final trip = obj as Delivery;
-                  await controller.appRepo.updateDelivery(
-                    tecs[4].text,
-                    facilities,
-                    controller.allDrivers
-                        .firstWhere((d) => d.name == tecs[2].text)
-                        .id,
-                    controller.allVehicles
-                        .firstWhere((v) => v.desc == tecs[3].text)
-                        .id,
-                    tecs[0].text,
-                    tecs[3].text,
-                    tecs[1].text,
-                    tecs[5].text,
-                    tecs[6].text,
-                    tecs[7].text,
-                    trip.id,
-                  );
-                }
-                Ui.showInfo("Successfully saved");
-              } else {
-                throw "All Fields are mandatory to fill";
+              if (!UtilFunctions.validateTecs([tecs[0], tecs[2], tecs[3]])) {
+                throw "Loading point, driver and vehicle are mandatory";
               }
+              final email = tecs[8].text.trim();
+              if (email.isNotEmpty &&
+                  !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(email)) {
+                throw "Enter a valid receiver email or leave it empty";
+              }
+              if (facilities.isEmpty ||
+                  facilities.any((f) => f.trim().isEmpty)) {
+                throw "Select a facility for every stop, or remove the empty one";
+              }
+              // One list of commodity lines per facility, same order as stops.
+              final stopItems = <List<StopItem>>[];
+              for (var i = 0; i < facilities.length; i++) {
+                final rows = <StopItem>[];
+                for (final d in itemDrafts[i]) {
+                  final it = StopItem(type: d.type, invoiceNo: d.invoice.text);
+                  if (it.isEmpty) continue; // untouched blank row
+                  if (it.type.trim().isEmpty) {
+                    throw "Facility ${i + 1}: choose a commodity type for invoice ${it.invoiceNo.trim()}";
+                  }
+                  if (it.invoiceNo.trim().isEmpty) {
+                    throw "Facility ${i + 1}: enter the invoice number for ${it.type}";
+                  }
+                  if (rows.any((r) =>
+                      r.type == it.type.trim() &&
+                      r.invoiceNo == it.invoiceNo.trim())) {
+                    throw "Facility ${i + 1}: ${it.type} / ${it.invoiceNo.trim()} is entered twice";
+                  }
+                  rows.add(StopItem(
+                      type: it.type.trim(), invoiceNo: it.invoiceNo.trim()));
+                }
+                if (rows.isEmpty) {
+                  throw "Facility ${i + 1}: add at least one commodity with its invoice number";
+                }
+                stopItems.add(rows);
+              }
+              final driverId = controller.allDrivers
+                  .firstWhereOrNull((d) => d.name == tecs[2].text)
+                  ?.id;
+              final vehicleId = controller.allVehicles
+                  .firstWhereOrNull((v) => v.desc == tecs[3].text)
+                  ?.id;
+              if (driverId == null) throw "Select a valid driver";
+              if (vehicleId == null) throw "Select a valid vehicle";
+              final stopNames = List<String>.from(facilities);
+
+              if (obj == null) {
+                //add trip
+                await controller.addDelivery(
+                  tecs[4].text,
+                  stopNames,
+                  stopItems,
+                  driverId,
+                  vehicleId,
+                  tecs[0].text,
+                  tecs[3].text,
+                  tecs[6].text,
+                  tecs[7].text,
+                  email,
+                );
+              } else {
+                //edit trip
+                final trip = obj as Delivery;
+                await controller.appRepo.updateDelivery(
+                  tecs[4].text,
+                  stopNames,
+                  stopItems,
+                  driverId,
+                  vehicleId,
+                  tecs[0].text,
+                  tecs[3].text,
+                  tecs[6].text,
+                  tecs[7].text,
+                  email,
+                  trip.id,
+                );
+              }
+              Ui.showInfo("Successfully saved");
             } else if (title.toLowerCase() == "users" ||
                 title.toLowerCase() == "drivers") {
               if (title.toLowerCase() == "drivers") {
@@ -2817,7 +2942,7 @@ class AddResource<T> extends StatelessWidget {
                       )
                       .then((v) {
                         tecs[4].text = v;
-                      });
+                      }, onError: (e) => Ui.showError("No waybill number: $e"));
                 },
               ),
             CustomTextField(
@@ -2829,29 +2954,6 @@ class AddResource<T> extends StatelessWidget {
           ],
           //TRIP specifically
           if (title.toLowerCase() == "trips") ...[
-            Obx(() {
-              if (loc.value != "Kano") {
-                return SizedBox();
-              }
-              return CustomDropdown.city(
-                cities: [
-                  "Drug Revolving Fund (DRF)",
-                  "Basic Health Care Provision Fund (BHCPF)",
-                  "Kano State Contributory Health Management Agency (KSCHMA)",
-                  "Maternal & Child Health Care (MNCH)",
-                  "Family Planning (FP)",
-                  "IMPACT Project",
-                ],
-                hint: "Add Commodity Type",
-                label: "Commodity Type",
-                selectedValue: tecs[5].text.isEmpty
-                    ? "Drug Revolving Fund (DRF)"
-                    : tecs[5].text,
-                onChanged: (v) {
-                  tecs[5].text = v ?? "Drug Revolving Fund (DRF)";
-                },
-              );
-            }),
             CustomDropdown.city(
               cities: ["Last Mile Delivery (LMD)", "Proxy Delivery"],
               hint: "Add Delivery Type",
@@ -2877,59 +2979,172 @@ class AddResource<T> extends StatelessWidget {
                 },
               );
             }),
+            // One card per stop: the facility, then every commodity going
+            // there with its own invoice number.
             Obx(() {
-              final gf = List.generate(facilities.length, (i) {
-                return Padding(
-                  padding: EdgeInsets.only(
-                    bottom: i == facilities.length - 1 ? 0 : 8.0,
+              final typeNames = controller.commodityTypeNames;
+              final cards = List.generate(facilities.length, (i) {
+                final rows = itemDrafts[i];
+                return Container(
+                  key: ObjectKey(rows),
+                  margin: EdgeInsets.only(
+                    bottom: i == facilities.length - 1 ? 0 : 12.0,
                   ),
-                  child: Row(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: AppColors.borderColor),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: CustomDropdown.city(
-                          cities: controller.allFacilities
-                              .map((e) => e.desc)
-                              .toList(),
-                          hint: "Add Facility",
-                          label: "Facility ${i + 1}",
-                          selectedValue: facilities[i],
-                          onChanged: (v) {
-                            if (facilities.contains(v)) {
-                              facilities[i] = "";
-                              Ui.showError("Facility already selected");
-                            } else {
-                              facilities[i] = v ?? "";
-                            }
-                          },
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: CustomDropdown.city(
+                              cities: controller.allFacilities
+                                  .map((e) => e.desc)
+                                  .toList(),
+                              hint: "Add Facility",
+                              label: "Facility ${i + 1}",
+                              selectedValue: facilities[i],
+                              onChanged: (v) {
+                                if (v != null && facilities.contains(v)) {
+                                  facilities[i] = "";
+                                  Ui.showError("Facility already selected");
+                                } else {
+                                  facilities[i] = v ?? "";
+                                }
+                              },
+                            ),
+                          ),
+                          Ui.boxWidth(8),
+                          CircleIcon(
+                            HugeIcons.strokeRoundedAdd01,
+                            onTap: () {
+                              facilities.add("");
+                              itemDrafts.add([_ItemDraft()]);
+                            },
+                            radius: 12,
+                            size: 16,
+                          ),
+                          if (facilities.length > 1) Ui.boxWidth(8),
+                          if (facilities.length > 1)
+                            CircleIcon(
+                              HugeIcons.strokeRoundedMinusSign,
+                              onTap: () {
+                                // Keep facility and its commodities together.
+                                itemDrafts.removeAt(i);
+                                facilities.removeAt(i);
+                              },
+                              radius: 12,
+                              size: 16,
+                            ),
+                        ],
                       ),
-                      Ui.boxWidth(8),
-                      CircleIcon(
-                        HugeIcons.strokeRoundedAdd01,
-                        onTap: () {
-                          facilities.add("");
-                        },
-                        radius: 12,
-                        size: 16,
-                      ),
-                      if (facilities.length > 1) Ui.boxWidth(8),
-
-                      if (facilities.length > 1)
-                        CircleIcon(
-                          HugeIcons.strokeRoundedMinusSign,
-                          onTap: () {
-                            facilities.removeAt(i);
-                          },
-                          radius: 12,
-                          size: 16,
-                        ),
+                      Ui.boxHeight(4),
+                      ...List.generate(rows.length, (j) {
+                        final d = rows[j];
+                        // Keep a type that was since removed from the list
+                        // selectable, so editing an old trip doesn't blank it.
+                        final names = [
+                          ...typeNames,
+                          if (d.type.isNotEmpty && !typeNames.contains(d.type))
+                            d.type,
+                        ];
+                        return Container(
+                          key: ObjectKey(d),
+                          margin: const EdgeInsets.only(left: 12, top: 4),
+                          padding: const EdgeInsets.only(left: 10),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              left: BorderSide(
+                                color: AppColors.primaryColor.withOpacity(0.4),
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    CustomDropdown.city(
+                                      cities: names,
+                                      hint: "Select Commodity Type",
+                                      label: "Commodity",
+                                      selectedValue: d.type,
+                                      onChanged: (v) {
+                                        d.type = v ?? "";
+                                        itemDrafts.refresh();
+                                      },
+                                    ),
+                                    CustomTextField(
+                                      "Add Invoice No",
+                                      d.invoice,
+                                      label: "Invoice No",
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Ui.boxWidth(8),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Column(
+                                  children: [
+                                    CircleIcon(
+                                      HugeIcons.strokeRoundedAdd01,
+                                      onTap: () {
+                                        rows.insert(j + 1, _ItemDraft());
+                                        itemDrafts.refresh();
+                                      },
+                                      radius: 12,
+                                      size: 16,
+                                    ),
+                                    if (rows.length > 1) Ui.boxHeight(8),
+                                    if (rows.length > 1)
+                                      CircleIcon(
+                                        HugeIcons.strokeRoundedMinusSign,
+                                        onTap: () {
+                                          rows.removeAt(j);
+                                          itemDrafts.refresh();
+                                        },
+                                        radius: 12,
+                                        size: 16,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
                     ],
                   ),
                 );
               });
-              return Column(children: gf);
+              return Column(children: cards);
             }),
-
+            Ui.boxHeight(8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: InkWell(
+                onTap: () => Get.bottomSheet(
+                  const _ManageCommodityTypes(),
+                  isScrollControlled: true,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: AppText.medium(
+                    "Manage commodity types",
+                    fontSize: 12,
+                    color: AppColors.primaryColor,
+                  ),
+                ),
+              ),
+            ),
+            Ui.boxHeight(8),
             Obx(() {
               print(driverVehicle.value);
               return CustomDropdown.city(
@@ -2969,11 +3184,17 @@ class AddResource<T> extends StatelessWidget {
                 },
               );
             }),
-            CustomTextField("Add Invoice No", tecs[1], label: "Invoice No"),
             CustomTextField(
               "Add Receiver Phone",
               tecs[7],
               label: "Receiver Phone",
+            ),
+            CustomTextField(
+              "Optional: for order updates",
+              tecs[8],
+              label: "Receiver Email",
+              varl: FPL.email,
+              shdValidate: false,
             ),
           ],
           //USER OR VEHICLE
@@ -4482,3 +4703,154 @@ const lgas = [
     ],
   },
 ];
+
+/// A commodity line being edited on a stop (type + its invoice number).
+class _ItemDraft {
+  String type;
+  final TextEditingController invoice;
+  _ItemDraft({this.type = "", String invoiceNo = ""})
+    : invoice = TextEditingController(text: invoiceNo);
+}
+
+/// Add or remove the commodity types offered on trips and VAR records.
+/// Removing a type never changes trips that already use it.
+class _ManageCommodityTypes extends StatelessWidget {
+  const _ManageCommodityTypes();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Get.find<DashboardController>();
+    final tec = TextEditingController();
+    final busy = false.obs;
+
+    Future<void> add() async {
+      if (busy.value) return;
+      busy.value = true;
+      final err = await c.addCommodityType(tec.text);
+      busy.value = false;
+      if (err == null) {
+        tec.clear();
+        Ui.showInfo("Commodity type added");
+      } else {
+        Ui.showError(err);
+      }
+    }
+
+    Future<void> remove(CommodityType t) async {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text("Remove commodity type?"),
+          content: Text(
+            "\"${t.name}\" will no longer be offered on new trips. "
+            "Trips that already use it are not changed.",
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text("Cancel"),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text("Remove"),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      final err = await c.removeCommodityType(t);
+      if (err != null) Ui.showError(err);
+    }
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.8,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        16 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(child: AppText.medium("Commodity Types", fontSize: 16)),
+          const SizedBox(height: 12),
+          Obx(
+            () => c.commodityTypesLoaded.value
+                ? const SizedBox()
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: AppText.thin(
+                      "Could not reach the saved list, showing the standard "
+                      "types. New types can't be saved until it reconnects.",
+                      fontSize: 12,
+                      color: AppColors.primaryColor,
+                    ),
+                  ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: tec,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => add(),
+                  decoration: const InputDecoration(
+                    hintText: "New commodity type",
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Obx(
+                () => ElevatedButton(
+                  onPressed: busy.value ? null : add,
+                  child: const Text("Add"),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Flexible(
+            child: Obx(() {
+              final list = c.savedCommodityTypes.toList();
+              if (list.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: AppText.thin(
+                    "No saved commodity types yet.",
+                    fontSize: 12,
+                  ),
+                );
+              }
+              return ListView.separated(
+                shrinkWrap: true,
+                itemCount: list.length,
+                separatorBuilder: (_, __) =>
+                    Divider(height: 1, color: AppColors.borderColor),
+                itemBuilder: (_, i) => ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(list[i].name),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline, size: 20),
+                    onPressed: () => remove(list[i]),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+}

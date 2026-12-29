@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../dashboard/repository/app_repo.dart';
+import '../set_pin_dialog.dart';
 
 class AuthController {
   ///TEXT EDITING CONTROLLERS
@@ -23,9 +24,13 @@ class AuthController {
     if (ss.isEmpty) {
       try {
         await _onLogin();
+        final needsPin = textControllers[1].text == "0000";
 
         Get.offAllNamed(AppRoutes.dashboard);
         clearTextControllers();
+        if (needsPin) {
+          Get.dialog(const SetPinDialog(), barrierDismissible: false);
+        }
       } catch (e) {
         Ui.showError(e.toString());
       }

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:developer';
 
-import 'package:transborder_logistics/fcm_functions.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:transborder_logistics/src/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:transborder_logistics/src/features/dashboard/repository/app_repo.dart';
 import 'package:transborder_logistics/src/global/model/user.dart';
 import 'package:transborder_logistics/src/global/services/barrel.dart';
+import 'package:transborder_logistics/src/global/ui/ui_barrel.dart';
 import 'package:transborder_logistics/src/plugin/jwt.dart';
 import 'package:transborder_logistics/src/src_barrel.dart';
 import 'package:transborder_logistics/src/utils/constants/prefs/prefs.dart';
@@ -48,12 +50,30 @@ class AppService extends GetxService {
   }
 
   Future<void> updateFCMtoken() async {
-    if (GetPlatform.isMobile) {
-      final token = await FCMFunctions().getFCMToken();
-      if (token != null) {
-        await Get.find<AppRepo>().updateFCM(token);
-      }
+    if (!GetPlatform.isMobile) return;
+    try {
+      // Android 13 and later show nothing until the user agrees.
+      await FirebaseMessaging.instance.requestPermission();
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null) await Get.find<AppRepo>().updateFCM(token);
+    } catch (e) {
+      // Trips work without notifications.
+      log('FCM registration failed: $e');
     }
+  }
+
+  /// Back to the sign-in page when the server no longer accepts this sign-in.
+  ///
+  /// Several requests usually fail together; only the first one finds a token
+  /// to clear, so this happens once.
+  Future<void> endSession() async {
+    if (prefService.get(MyPrefs.mpUserJWT) == null) return;
+    await prefService.save(MyPrefs.mpUserJWT, null);
+    await logout();
+    isLoggedIn.value = false;
+    if (Get.key.currentState == null) return;
+    Get.offAllNamed(AppRoutes.auth);
+    Ui.showError("Please sign in again", title: "Signed out");
   }
 
   Future<void> _hasOpened() async {
@@ -108,7 +128,11 @@ class AppService extends GetxService {
 
   Future<void> _setCurrentUser() async {
     final res = await apiService.get("${AppUrls.profileURL}/user/p");
-    final user = User.fromJson(res.data["data"]);
+    // Status 0 is "no network": carry on as the user saved on this device
+    // instead of asking them to sign in again.
+    final user = res.statusCode == 0
+        ? _savedUser()
+        : User.fromJson(res.data["data"]);
     currentUser.value.email = user.email;
     currentUser.value.id = user.id;
     currentUser.value.name = user.name;
@@ -119,6 +143,16 @@ class AppService extends GetxService {
     _saveUser();
     //_listenToRefreshTokenExpiry();
   }
+
+  User _savedUser() => User(
+        id: prefService.get<int>(MyPrefs.mpUserID)!,
+        role: prefService.get<String>(MyPrefs.mpUserRole)!,
+        name: prefService.get(MyPrefs.mpCustomerName),
+        email: prefService.get(MyPrefs.mpLoggedInEmail),
+        phone: prefService.get(MyPrefs.mpPhone),
+        location: prefService.get(MyPrefs.mpCustomerLoc),
+        image: prefService.get(MyPrefs.mpLoggedInURLPhoto),
+      );
 
   Future<void> refreshUser() async {
     final res = await apiService.get("${AppUrls.profileURL}/user/p");

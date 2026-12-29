@@ -65,6 +65,11 @@ abstract class UtilFunctions {
     return false;
   }
   
+  // An image picked in a browser
+  if (str.startsWith('blob:')) {
+    return true;
+  }
+
   // Unix-like (Linux, Android, iOS, macOS)
   if (str.startsWith('/')) {
     return true;

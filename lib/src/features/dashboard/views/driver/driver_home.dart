@@ -6,6 +6,7 @@ import 'package:transborder_logistics/src/features/dashboard/views/admin/resourc
 import 'package:transborder_logistics/src/features/dashboard/views/shared.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/driver/var_list_screen.dart';
 import 'package:transborder_logistics/src/global/ui/widgets/others/containers.dart';
+import 'package:transborder_logistics/src/global/services/barrel.dart';
 import 'package:transborder_logistics/src/src_barrel.dart';
 
 import '../../../../global/model/barrel.dart';
@@ -24,15 +25,13 @@ class _DriverHomePageState extends State<DriverHomePage> {
   @override
   void initState() {
     getCustomerDeliveries();
+    // So this phone is told about new trips.
+    Get.find<AppService>().updateFCMtoken();
     super.initState();
   }
 
   Future getCustomerDeliveries() async {
-    try {
-      await controller.getCustomerDelivery();
-    } catch (e) {
-      print(e);
-    }
+    await controller.getCustomerDelivery();
   }
 
   Future refreshDeliveries() async {
@@ -50,8 +49,23 @@ class _DriverHomePageState extends State<DriverHomePage> {
     return Obx(() {
       print(controller.appRepo.appService.isDarkMode.value);
       if (controller.undeliveredDeliveries.isEmpty) {
+        final error = controller.tripsError.value;
         return Center(
-          child: AppText.thin("No deliveries assigned yet", fontSize: 13),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppText.thin(
+                error.isEmpty
+                    ? "No deliveries assigned yet"
+                    : "Could not load your trips: $error",
+                fontSize: 13,
+              ),
+              TextButton(
+                onPressed: refreshDeliveries,
+                child: Text(error.isEmpty ? "Refresh" : "Try again"),
+              ),
+            ],
+          ),
         );
       }
       return RefreshScrollView(
