@@ -41,6 +41,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Newer versions need Gradle 9; this project is on 8.12.
+          flutter-version: 3.44.9
           cache: true
       - run: >
           keytool -genkeypair -keystore $CM_KEYSTORE_PATH -alias $CM_KEY_ALIAS
