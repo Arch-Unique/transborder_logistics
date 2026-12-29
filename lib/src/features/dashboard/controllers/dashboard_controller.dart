@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -168,10 +170,10 @@ class DashboardController extends GetxController {
       await getAllVarRecords();
       await getStateLocations();
       await fetchCommodityTypes();
-      isLoading.value = false;
     } catch (e) {
-      // TODO
       print(e);
+    } finally {
+      isLoading.value = false;
     }
   }
 
@@ -339,13 +341,17 @@ class DashboardController extends GetxController {
     return await appRepo.startDelivery(id, dm.waybill, dm.driverId);
   }
 
+  /// Marks stop [i] of a trip as delivered, with its proof of delivery.
+  ///
+  /// Throws when the photo or signature cannot be uploaded, so a stop is never
+  /// recorded as delivered without its proof.
   Future<bool> stopDelivery(
     int id,
     int i,
     String pic,
     String picName,
     String picContact,
-    String sig,
+    Uint8List sig,
   ) async {
     final dm = undeliveredDeliveries.where((test) => test.id == id).firstOrNull;
     if (dm == null) {
@@ -397,11 +403,13 @@ class DashboardController extends GetxController {
     List<String?> pics = List.from(ops);
     List<List<String>?> recvs = List.from(ors);
 
-    ssd[i] = DateFormat("yyyy-MM-dd HH:mm:ss").format(DateTime.now());
     final upic = await uploadImage(pic);
-    final usig = await uploadImage(sig);
+    if (upic == null) throw "Could not upload the photo. Please try again";
+    final usig = await appRepo.uploadBytes(sig, filename: "signature.png");
+    if (usig == null) throw "Could not upload the signature. Please try again";
+    ssd[i] = DateFormat("yyyy-MM-dd HH:mm:ss").format(DateTime.now());
     pics[i] = upic;
-    recvs[i] = [picName, picContact, usig ?? ""];
+    recvs[i] = [picName, picContact, usig];
     return await appRepo.stopDelivery(
       id,
       dm.waybill,
