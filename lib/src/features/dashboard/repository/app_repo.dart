@@ -352,69 +352,95 @@ class AppRepo extends GetxController {
     return locations;
   }
 
+  /// Fields shared by create and edit.
+  ///
+  /// `stops` stays a flat list of facility names (the driver flow, VAR and the
+  /// filters all index into it). The commodity lines for each stop go in
+  /// `stopitems`, index-aligned with `stops`. `commoditytype` / `invoiceno`
+  /// are still filled in as comma-joined summaries so exports, search and any
+  /// older client keep working.
+  Map<String, dynamic> _tripPayload(
+    String waybill,
+    List<String> stops,
+    List<List<StopItem>> stopItems,
+    int driver,
+    int vehicle,
+    String pickup,
+    String truckno,
+    String deliveryType,
+    String receiverPhone,
+    String receiverEmail,
+  ) {
+    String clip(String v) => v.length > 255 ? v.substring(0, 255) : v;
+    final all = stopItems.expand((e) => e).where((e) => !e.isEmpty).toList();
+    final types = <String>[];
+    for (final e in all) {
+      if (e.type.isNotEmpty && !types.contains(e.type)) types.add(e.type);
+    }
+    return {
+      "waybill": waybill,
+      "driverid": driver,
+      "vehicleid": vehicle,
+      "ownerid": appService.currentUser.value.id,
+      "stops": stops,
+      "stopitems": stopItems
+          .map((l) => l.where((e) => !e.isEmpty).map((e) => e.toJson()).toList())
+          .toList(),
+      "pickup": pickup,
+      "truckno": truckno,
+      "commoditytype": clip(types.join(", ")),
+      "invoiceno": clip(
+        all.map((e) => e.invoiceNo).where((e) => e.isNotEmpty).join(", "),
+      ),
+      "deliverytype": deliveryType,
+      "receiverphone": receiverPhone,
+      "receiveremail": receiverEmail.trim(),
+    };
+  }
+
   Future<bool> addDelivery(
     String waybill,
     int driver,
     int vehicle,
-    List<String> loc,
+    List<String> stops,
+    List<List<StopItem>> stopItems,
     String pickup,
     String truckno,
-    String invoiceno,
-    String commodityType,
     String deliveryType,
     String receiverPhone,
+    String receiverEmail,
   ) async {
     const uri = "${AppUrls.deliveryURL}/deliveries";
 
-    final res = await apiService.post(
-      uri,
-      data: {
-        "waybill": waybill,
-        "driverid": driver,
-        "vehicleid": vehicle,
-        "ownerid": appService.currentUser.value.id,
-        "stops": loc,
-        "pickup": pickup,
-        "truckno": truckno,
-        "invoiceno": invoiceno,
-        "commoditytype": commodityType,
-        "deliverytype": deliveryType,
-        "receiverphone": receiverPhone,
-      },
-    );
+    final data = _tripPayload(waybill, stops, stopItems, driver, vehicle,
+        pickup, truckno, deliveryType, receiverPhone, receiverEmail);
+    // Nothing to store -> leave the column out rather than send "".
+    if (receiverEmail.trim().isEmpty) data.remove("receiveremail");
+
+    final res = await apiService.post(uri, data: data);
     return _check(res);
   }
 
   Future<bool> updateDelivery(
     String waybill,
-    List<String> loc,
+    List<String> stops,
+    List<List<StopItem>> stopItems,
     int driver,
     int vehicle,
     String pickup,
     String truckno,
-    String invoiceno,
-    String commodityType,
     String deliveryType,
     String receiverPhone,
+    String receiverEmail,
     int id,
   ) async {
     final uri = "${AppUrls.deliveryURL}/deliveries/admin/$id";
 
+    // On edit an empty email is sent as-is so it can be cleared.
     final res = await apiService.patch(
       uri,
-      data: {
-        "waybill": waybill,
-        "driverid": driver,
-        "vehicleid": vehicle,
-        "ownerid": appService.currentUser.value.id,
-        "stops": loc,
-        "pickup": pickup,
-        "truckno": truckno,
-        "invoiceno": invoiceno,
-        "commoditytype": commodityType,
-        "deliverytype": deliveryType,
-        "receiverphone": receiverPhone,
-      },
+      data: _tripPayload(waybill, stops, stopItems, driver, vehicle, pickup,
+          truckno, deliveryType, receiverPhone, receiverEmail),
     );
     return _check(res);
   }
@@ -537,6 +563,44 @@ class AppRepo extends GetxController {
     final uri = "${AppUrls.utilsURL}/vehicle/$id";
 
     final res = await apiService.delete(uri);
+    return _check(res);
+  }
+
+  // ── Commodity types (user-managed, one `appinfos` row each) ───────────────
+
+  /// Returns the saved commodity types, or null when they could not be loaded
+  /// (so the caller can tell "none yet" apart from "backend unreachable").
+  Future<List<CommodityType>?> getCommodityTypes() async {
+    try {
+      final res = await apiService.get("${AppUrls.utilsURL}/appinfo?page=1&pageSize=0");
+      if (!res.statusCode!.isSuccess()) return null;
+      var data = res.data["data"];
+      if (data is Map) data = data["data"];
+      if (data is! List) return null;
+      return data
+          .whereType<Map>()
+          .where((e) => e["title"] == CommodityType.titleKey)
+          .map((e) => CommodityType(
+                (e["id"] as num).toInt(),
+                (e["stringValue"] ?? e["stringvalue"] ?? "").toString().trim(),
+              ))
+          .where((e) => e.name.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> addCommodityType(String name) async {
+    final res = await apiService.post(
+      "${AppUrls.utilsURL}/appinfo",
+      data: {"title": CommodityType.titleKey, "stringValue": name},
+    );
+    return _check(res);
+  }
+
+  Future<bool> deleteCommodityType(int id) async {
+    final res = await apiService.delete("${AppUrls.utilsURL}/appinfo/$id");
     return _check(res);
   }
 
