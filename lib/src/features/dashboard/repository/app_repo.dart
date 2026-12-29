@@ -74,12 +74,7 @@ class AppRepo extends GetxController {
     const uri = "${AppUrls.profileURL}/reset-password";
 
     final res = await apiService.post(uri, data: {"password": password});
-
-    if (res.statusCode!.isSuccess()) {
-      return true;
-    }
-
-    return false;
+    return _check(res);
   }
 
   Future<bool> startDelivery(int id, String a, int c) async {
@@ -225,23 +220,17 @@ class AppRepo extends GetxController {
     final uri =
         "${AppUrls.profileURL}/user${id == null ? "?page=1&pageSize=0" : "/$id"}";
 
-    try {
-      final res = await apiService.get(uri);
-      List<User> users = [];
-      if (res.statusCode!.isSuccess()) {
-        final c = res.data["data"]["data"] as List;
-        users.addAll(c.map<User>((e) => User.fromJson(e)));
-      }
-      return users;
-    } catch (e) {
-      return [];
-    }
+    final res = await apiService.get(uri);
+    _check(res);
+    final c = res.data["data"]["data"] as List;
+    return c.map<User>((e) => User.fromJson(e)).toList();
   }
 
   Future<List<Delivery>> getCustomersDelivery() async {
     const uri = "${AppUrls.profileURL}/delivery";
 
     final res = await apiService.get(uri);
+    _check(res);
     List<Delivery> delivery = [];
     if (res.statusCode!.isSuccess()) {
       final c = res.data["data"]["data"] as List;
@@ -255,12 +244,9 @@ class AppRepo extends GetxController {
     const uri = "${AppUrls.deliveryURL}/last";
 
     final res = await apiService.get(uri);
-    if (res.statusCode!.isSuccess()) {
-      final c = res.data["data"] as int;
-
-      return c;
-    }
-    return 0;
+    // Falling back to 0 here would hand out a waybill number already in use.
+    _check(res);
+    return res.data["data"] as int;
   }
 
   Future<bool> addLocation(
@@ -300,6 +286,7 @@ class AppRepo extends GetxController {
     const uri = "${AppUrls.utilsURL}/location?page=1&pageSize=0";
 
     final res = await apiService.get(uri);
+    _check(res);
     List<Location> locations = [];
     if (res.statusCode!.isSuccess()) {
       final c = res.data["data"]["data"] as List;
@@ -346,6 +333,7 @@ class AppRepo extends GetxController {
     const uri = "${AppUrls.utilsURL}/statelocation?page=1&pageSize=0";
 
     final res = await apiService.get(uri);
+    _check(res);
     List<StateLocation> locations = [];
     if (res.statusCode!.isSuccess()) {
       final c = res.data["data"]["data"] as List;
@@ -477,6 +465,7 @@ class AppRepo extends GetxController {
     const uri = "${AppUrls.deliveryURL}/deliveries?page=1&pageSize=0";
 
     final res = await apiService.get(uri);
+    _check(res);
     List<Delivery> delivery = [];
     if (res.statusCode!.isSuccess()) {
       final c = res.data["data"]["data"] as List;
@@ -490,6 +479,7 @@ class AppRepo extends GetxController {
     const uri = "${AppUrls.utilsURL}/vehicle?page=1&pageSize=0";
 
     final res = await apiService.get(uri);
+    _check(res);
     List<Vehicle> vehicles = [];
     if (res.statusCode!.isSuccess()) {
       final c = res.data["data"]["data"] as List;

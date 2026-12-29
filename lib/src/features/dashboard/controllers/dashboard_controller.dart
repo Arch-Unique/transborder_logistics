@@ -50,6 +50,9 @@ class DashboardController extends GetxController {
   final appRepo = Get.find<AppRepo>();
   final isLoading = false.obs;
 
+  /// Why the driver's trips could not be loaded; empty when they were.
+  final tripsError = "".obs;
+
   void resetApp() {
     allCustomers.clear();
     allDrivers.clear();
@@ -60,6 +63,8 @@ class DashboardController extends GetxController {
     allLocation.clear();
     allCustomerDeliveries.clear();
     allStateLocations.clear();
+    allVarRecords.clear();
+    tripsError.value = "";
     currentDelivery.value = Delivery(createdAt: DateTime.now());
     curLoc.value = "All";
     curPaginatorPage.value = 1;
@@ -160,21 +165,29 @@ class DashboardController extends GetxController {
     }
   }
 
+  /// Loads everything the admin screens need. One failing list does not stop
+  /// the others, and keeps what it already had.
   Future<void> initApp() async {
-    try {
-      isLoading.value = true;
-      await getAllCustomerDelivery();
-      await getAllCustomers();
-      await getLocations();
-      await getVehicles();
-      await getAllVarRecords();
-      await getStateLocations();
-      await fetchCommodityTypes();
-    } catch (e) {
-      print(e);
-    } finally {
-      isLoading.value = false;
+    isLoading.value = true;
+    Object? failure;
+    final loads = <Future<void> Function()>[
+      getAllCustomerDelivery,
+      getAllCustomers,
+      getLocations,
+      getVehicles,
+      getAllVarRecords,
+      getStateLocations,
+      fetchCommodityTypes,
+    ];
+    for (final load in loads) {
+      try {
+        await load();
+      } catch (e) {
+        failure ??= e;
+      }
     }
+    isLoading.value = false;
+    if (failure != null) Ui.showError("Could not load everything: $failure");
   }
 
   void gotoNextPage() {
@@ -269,7 +282,7 @@ class DashboardController extends GetxController {
   Future<void> getAllVarRecords() async {
     try {
       final apiService = Get.find<DioApiService>();
-      final res = await apiService.get(AppUrls.varURL);
+      final res = await apiService.get("${AppUrls.varURL}?page=1&limit=0");
       if (res.statusCode != null &&
           res.statusCode! >= 200 &&
           res.statusCode! < 300) {
@@ -325,7 +338,15 @@ class DashboardController extends GetxController {
   }
 
   Future<bool> getCustomerDelivery() async {
-    final c = await appRepo.getCustomersDelivery();
+    final List<Delivery> c;
+    try {
+      c = await appRepo.getCustomersDelivery();
+      tripsError.value = "";
+    } catch (e) {
+      // Keep the trips already on screen: no network is not "no trips".
+      tripsError.value = e.toString();
+      return false;
+    }
 
     allDeliveries.value = c;
     if (c.isEmpty) return true;

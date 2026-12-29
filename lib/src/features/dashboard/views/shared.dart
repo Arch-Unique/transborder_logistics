@@ -2354,12 +2354,14 @@ class ProfilePage extends StatelessWidget {
                           if (tecs[0].text == tecs[1].text &&
                               tecs[0].text.length == 4) {
                             //change password
-                            final b = await Get.find<DashboardController>()
-                                .appRepo
-                                .resetPassword(tecs[0].text);
-                            if (b) {
+                            try {
+                              await Get.find<DashboardController>()
+                                  .appRepo
+                                  .resetPassword(tecs[0].text);
                               Get.back();
-                              Ui.showInfo("PIn Successfully changed");
+                              Ui.showInfo("PIN successfully changed");
+                            } catch (e) {
+                              Ui.showError(e.toString());
                             }
                           } else {
                             Ui.showError("PIN does not match");
@@ -2646,7 +2648,7 @@ class AddResource<T> extends StatelessWidget {
             )
             .then((v) {
               tecs[4].text = v;
-            });
+            }, onError: (e) => Ui.showError("No waybill number: $e"));
         facilities.value = [""];
         itemDrafts.value = [
           [_ItemDraft()],
@@ -2940,7 +2942,7 @@ class AddResource<T> extends StatelessWidget {
                       )
                       .then((v) {
                         tecs[4].text = v;
-                      });
+                      }, onError: (e) => Ui.showError("No waybill number: $e"));
                 },
               ),
             CustomTextField(

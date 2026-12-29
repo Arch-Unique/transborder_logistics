@@ -1,7 +1,9 @@
 import 'dart:io';
 
-import 'package:transborder_logistics/src/global/ui/ui_barrel.dart';
-import 'package:dio/dio.dart';
+import 'package:dio/dio.dart' hide Response;
+import 'package:dio/dio.dart' as dio show Response;
+import 'package:get/get.dart' hide Response;
+import 'package:transborder_logistics/src/global/services/barrel.dart';
 
 class AppDioInterceptor extends Interceptor {
   @override
@@ -73,9 +75,12 @@ class AppDioInterceptor extends Interceptor {
     if (!isServerError) {
       // Ui.showError(failure);
     }
+    if (err.response?.statusCode == 401 && Get.isRegistered<AppService>()) {
+      Get.find<AppService>().endSession();
+    }
     if (err.response == null) {
       handler.resolve(
-        Response(
+        dio.Response(
           requestOptions: RequestOptions(),
           statusCode: 0,
           statusMessage: "Network Unavailable",
