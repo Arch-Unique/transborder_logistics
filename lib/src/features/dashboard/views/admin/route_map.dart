@@ -146,6 +146,8 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
                 urlTemplate:
                     'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.transborder.logistics',
+              // A tile that can't be loaded stays grey; it is no error.
+              tileProvider: NetworkTileProvider(silenceExceptions: true),
                 maxZoom: 19,
               ),
 
@@ -656,6 +658,8 @@ class _FullScreenRouteMapState extends State<FullScreenRouteMap> {
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.transborder.logistics',
+              // A tile that can't be loaded stays grey; it is no error.
+              tileProvider: NetworkTileProvider(silenceExceptions: true),
                   maxZoom: 19,
                 ),
                 if (_routePoints.isNotEmpty)

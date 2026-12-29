@@ -93,7 +93,7 @@ class LiveFleet extends GetxService {
 
   void showTrail(int? deliveryId) {
     _trailOf = deliveryId;
-    trail.clear();
+    trail.value = [];
     if (deliveryId != null) _loadTrail();
   }
 

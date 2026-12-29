@@ -414,7 +414,8 @@ class ImportPlan {
           : having.length == 1
               ? having.first
               : null;
-      if (state == null) return _problem(row, "The state is missing");
+      if (state == null) return _problem(row,
+            "\"${row[ImportField.lga]}\" does not say which state. Add a State column");
       notes.add("State taken from the LGA");
     }
     v[ImportField.state] = state;

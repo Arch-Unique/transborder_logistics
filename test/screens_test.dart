@@ -298,8 +298,10 @@ void main() {
     c.trackingFocusDelivery.value = c.allCustomerDeliveries[1];
     await show(t, "tracking_desk", desk,
         shell(DashboardMode.tracking, const TrackingScreen()));
-    fleet.trail.value = const [
-      LatLng(11.9, 8.5), LatLng(11.6, 8.3), LatLng(11.2, 7.9), //
+    fleet.trail.value = [
+      const LatLng(11.9, 8.5),
+      const LatLng(11.6, 8.3),
+      const LatLng(11.2, 7.9),
     ];
     await t.pump(const Duration(seconds: 1));
     expect(find.text("43 km/h, just now"), findsWidgets);
@@ -339,8 +341,8 @@ void main() {
         "S/N,Name of Health Facility,LGA,Phone No,GPS Coordinates\n"
         "1,Sample Hospital,Fagge,8030000001,\"12.0, 8.52\"\n"
         "2,New General Hospital,Nasarawa,08030000002,\n"
-        "3,New Health Post,Fage,,\n"
-        "4,New Health Post,Fagge,,\n"
+        "3,New Health Post,Kumbotsoo,,\n"
+        "4,New Health Post,Kumbotso,,\n"
         "5,,Fagge,,\n";
     final plan = ImportPlan(
         readSpreadsheet("facilities.csv", utf8.encode(csv)), importContext(c));
@@ -353,7 +355,7 @@ void main() {
     final places = plan.toJson()["locations"] as List;
     expect(places.first, containsPair("state", "Kano"));
     expect(places.first, containsPair("type", "Hospital"));
-    expect(places.last, containsPair("lga", "Fagge"));
+    expect(places.last, containsPair("lga", "Kumbotso"));
     expect(sheet.rows.last.line, 8);
   });
 

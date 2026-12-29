@@ -486,6 +486,8 @@ class _TrackingScreenState extends State<TrackingScreen> {
               urlTemplate: _showStreetView ? _streetUrl : _osmUrl,
               subdomains: _showStreetView ? const ['a', 'b', 'c'] : const [],
               userAgentPackageName: 'com.transborder.logistics',
+              // A tile that can't be loaded stays grey; it is no error.
+              tileProvider: NetworkTileProvider(silenceExceptions: true),
               maxZoom: 19,
             ),
 
