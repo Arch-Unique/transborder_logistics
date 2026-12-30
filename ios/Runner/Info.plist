@@ -47,6 +47,12 @@
 		<true/>
 		<key>UIStatusBarHidden</key>
 		<false/>
+		<key>NSLocationWhenInUseUsageDescription</key>
+		<string>Shows the office where your trip is, from its start until the last delivery</string>
+		<key>UIBackgroundModes</key>
+		<array>
+			<string>location</string>
+		</array>
 		<key>NSCameraUsageDescription</key>
 		<string>The app needs access to the camera to take photos and videos of personal profile image</string>
 		<key>NSMicrophoneUsageDescription</key>

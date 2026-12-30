@@ -1,9 +1,11 @@
+import 'dart:math' as math;
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -22,7 +24,6 @@ import 'package:transborder_logistics/src/global/ui/widgets/others/others.dart';
 import 'package:transborder_logistics/src/src_barrel.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:widgets_to_image/widgets_to_image.dart';
 
 import 'package:transborder_logistics/src/features/dashboard/controllers/var_controller.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/driver/trip_actions.dart';
@@ -620,6 +621,14 @@ class AppChip extends StatelessWidget {
   }
 }
 
+/// How much larger than on screen a waybill is drawn for download.
+///
+/// Browsers silently cut off a picture that is larger than the graphics card
+/// can draw, so it stays well below that: at most 4,000 pixels on a side.
+@visibleForTesting
+double captureRatio(Size size) =>
+    (4000 / math.max(size.width, size.height)).clamp(1.0, 4.0);
+
 class WaybillDetailPage extends StatefulWidget {
   const WaybillDetailPage(this.delivery, {super.key});
   final Delivery delivery;
@@ -644,7 +653,20 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
   late final Animation<Offset>  _routeSlide;
   late final Animation<double> _actionsFade;
 
+  final _sheet = GlobalKey();
+
   Delivery get delivery => widget.delivery;
+
+  /// The waybill as a picture, sharp enough to print.
+  Future<Uint8List?> _capture() async {
+    final sheet =
+        _sheet.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (sheet == null) return null;
+    final image = await sheet.toImage(pixelRatio: captureRatio(sheet.size));
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    return png == null ? null : Uint8List.sublistView(png);
+  }
 
   Color get _statusColor {
     if (delivery.isCanceled) return AppColors.primaryColor;
@@ -662,9 +684,10 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
 
   int get _progressStep {
     if (delivery.isCanceled) return 0;
-    if (delivery.isDelivered) return 4;
+    // Past the last step, so every step is ticked.
+    if (delivery.isDelivered) return 5;
     if (delivery.hasStarted) return 2;
-    return 1;
+    return 0;
   }
 
   @override
@@ -708,12 +731,10 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
   @override
   Widget build(BuildContext context) {
     final appService = Get.find<AppService>();
-    final WidgetsToImageController wsController = WidgetsToImageController();
-
     final wbContent = _buildWaybillContent(context, appService);
 
-    final shareBody = WidgetsToImage(
-      controller: wsController,
+    final shareBody = RepaintBoundary(
+      key: _sheet,
       child: Container(
         color: AppColors.primaryColorBackground,
         child: Column(
@@ -730,7 +751,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: Ui.isBigScreen(context)
-                  ? Ui.width(context) / 2
+                  ? 680
                   : Ui.width(context) - 16,
             ),
             child: Column(
@@ -753,7 +774,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
                 const SizedBox(height: 16),
                 FadeTransition(
                   opacity: _actionsFade,
-                  child: _buildActionButtons(context, appService, wsController),
+                  child: _buildActionButtons(context, appService),
                 ),
                 const SizedBox(height: 32),
               ],
@@ -1460,8 +1481,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
 
   // ── Action buttons ───────────────────────────────────────────────────────
 
-  Widget _buildActionButtons(BuildContext context, AppService appService,
-      WidgetsToImageController wsController) {
+  Widget _buildActionButtons(BuildContext context, AppService appService) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
@@ -1527,7 +1547,7 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
               onTap: () async {
                 Get.bottomSheet(
                   _WaybillShareSheet(
-                    wsController: wsController,
+                    capture: _capture,
                     waybill: delivery.waybill,
                   ),
                   backgroundColor: Colors.transparent,
@@ -1621,11 +1641,14 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
 
 class _WaybillShareSheet extends StatelessWidget {
   const _WaybillShareSheet({
-    required this.wsController,
+    required this.capture,
     required this.waybill,
   });
-  final WidgetsToImageController wsController;
+  final Future<Uint8List?> Function() capture;
   final String waybill;
+
+  /// Without slashes, which would make folders of the number.
+  String get _file => "Waybill_${waybill.replaceAll(RegExp(r'[^A-Za-z0-9-]+'), '_')}";
 
   @override
   Widget build(BuildContext context) {
@@ -1660,7 +1683,7 @@ class _WaybillShareSheet extends StatelessWidget {
                 onTap: () async {
                   try {
                     Get.back();
-                    final bytes = await wsController.capturePng(pixelRatio: 6);
+                    final bytes = await capture();
                     if (bytes == null) {
                       Ui.showError('Could not generate waybill image');
                       return;
@@ -1670,7 +1693,7 @@ class _WaybillShareSheet extends StatelessWidget {
                       // browser download instead of writing a temp file.
                       final path = await saveFileDesktop(
                         bytes,
-                        'Waybill_$waybill.png',
+                        '$_file.png',
                       );
                       if (path != null) {
                         Ui.showInfo('Waybill downloaded');
@@ -1687,7 +1710,7 @@ class _WaybillShareSheet extends StatelessWidget {
                       final file = await UtilFunctions.saveToTempFile(bytes);
                       final path = await saveFileDesktop(
                         file.readAsBytesSync(),
-                        'Waybill_$waybill.png',
+                        '$_file.png',
                       );
                       if (path != null) {
                         Ui.showInfo('Saved to $path');
@@ -1706,7 +1729,7 @@ class _WaybillShareSheet extends StatelessWidget {
                 onTap: () async {
                   try {
                     Get.back();
-                    final bytes = await wsController.capturePng(pixelRatio: 6);
+                    final bytes = await capture();
                     if (bytes == null) {
                       Ui.showError('Could not generate waybill image');
                       return;
@@ -1715,7 +1738,7 @@ class _WaybillShareSheet extends StatelessWidget {
                     if (kIsWeb) {
                       final path = await saveFileDesktop(
                         pdfBytes,
-                        'Waybill_$waybill.pdf',
+                        '$_file.pdf',
                       );
                       if (path != null) {
                         Ui.showInfo('Waybill downloaded');
@@ -1723,7 +1746,7 @@ class _WaybillShareSheet extends StatelessWidget {
                     } else if (GetPlatform.isMobile) {
                       final file = await UtilFunctions.saveToTempFile(
                         pdfBytes,
-                        filename: 'Waybill_$waybill.pdf',
+                        filename: '$_file.pdf',
                       );
                       await SharePlus.instance.share(
                         ShareParams(
@@ -1734,7 +1757,7 @@ class _WaybillShareSheet extends StatelessWidget {
                     } else {
                       final path = await saveFileDesktop(
                         pdfBytes,
-                        'Waybill_$waybill.pdf',
+                        '$_file.pdf',
                       );
                       if (path != null) {
                         Ui.showInfo('Saved to $path');
@@ -1753,7 +1776,7 @@ class _WaybillShareSheet extends StatelessWidget {
                 onTap: () async {
                   try {
                     Get.back();
-                    final bytes = await wsController.capturePng(pixelRatio: 6);
+                    final bytes = await capture();
                     if (bytes == null) {
                       Ui.showError('Could not generate waybill image');
                       return;
@@ -1763,7 +1786,7 @@ class _WaybillShareSheet extends StatelessWidget {
                       // fall back to a direct download instead.
                       final path = await saveFileDesktop(
                         bytes,
-                        'Waybill_$waybill.png',
+                        '$_file.png',
                       );
                       if (path != null) {
                         Ui.showInfo('Waybill downloaded');

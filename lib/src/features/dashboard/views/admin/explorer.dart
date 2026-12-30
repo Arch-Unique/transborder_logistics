@@ -54,7 +54,7 @@ class _AdminExplorerState extends State<AdminExplorer> {
                 titleWidget: Obx(() {
                   final title = controller.curResourceHistory.value.title;
                   return AppText.bold(
-                    title == "Dashboard" ? "Control room" : title,
+                    title,
                     fontSize: 19,
                     color: AppColors.textColor,
                   );

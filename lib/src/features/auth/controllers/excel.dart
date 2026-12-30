@@ -150,6 +150,8 @@ Future<String?> _saveExcelFile(Excel excel, String fileName) async {
 
     final bytes = excel.encode();
     if (bytes == null) return null;
+    // A browser has no folders: hand the file over as a download.
+    if (kIsWeb) return saveBytesInBrowser(Uint8List.fromList(bytes), fileName);
 
     // Handle different platforms
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {

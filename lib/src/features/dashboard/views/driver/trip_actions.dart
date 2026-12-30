@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:syncfusion_flutter_signaturepad/signaturepad.dart';
 import 'package:transborder_logistics/src/features/dashboard/controllers/dashboard_controller.dart';
+import 'package:transborder_logistics/src/features/tracking/trip_tracker.dart';
 import 'package:transborder_logistics/src/global/model/barrel.dart';
 import 'package:transborder_logistics/src/global/ui/ui_barrel.dart';
 import 'package:transborder_logistics/src/global/ui/widgets/others/containers.dart';
@@ -113,12 +114,24 @@ class _StartTripSheetState extends State<StartTripSheet> with _SheetAction {
       [
         AppText.thin(
           "Start trip ${widget.delivery.waybill} now?",
-          fontSize: 13,
+          fontSize: 15,
+        ),
+        const SizedBox(height: 10),
+        AppText.thin(
+          "From the start until the last delivery, Transborder Logistics records "
+          "where this phone is, also when the screen is off, so the office can "
+          "follow the trip. It stops when the trip ends.",
+          fontSize: 14,
+          color: AppColors.lightTextColor,
         ),
       ],
       () => run(
         "Trip started",
-        () => Get.find<DashboardController>().startDelivery(widget.delivery.id),
+        () async {
+          await Get.find<TripTracker>().askPermission();
+          return Get.find<DashboardController>()
+              .startDelivery(widget.delivery.id);
+        },
       ),
     );
   }

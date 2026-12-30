@@ -4,6 +4,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:transborder_logistics/src/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/admin/drawer.dart';
 import 'package:transborder_logistics/src/features/dashboard/views/shared.dart';
+import 'package:transborder_logistics/src/features/importer/import_screen.dart';
 import 'package:transborder_logistics/src/global/model/barrel.dart';
 import 'package:transborder_logistics/src/global/ui/ui_barrel.dart';
 import 'package:transborder_logistics/src/global/ui/widgets/others/containers.dart';
@@ -39,7 +40,7 @@ enum MasterType {
       "Can be put on a trip. Signs in with their email or phone and PIN 0000, then chooses a new PIN.",
       form: "Drivers", module: DashboardMode.drivers),
   staff("Admins and operators", "User", HugeIcons.strokeRoundedUser,
-      "Signs in to this control room with PIN 0000, then chooses a new PIN.",
+      "Signs in to the dashboard with PIN 0000, then chooses a new PIN.",
       form: "Users", module: DashboardMode.users),
   commodityTypes("Commodity types", "Commodity type",
       HugeIcons.strokeRoundedPackage,
@@ -167,7 +168,23 @@ class _Index extends StatelessWidget {
             AppText.bold("Master data", fontSize: 26),
             AppText.thin("Register it once here. It then shows in its module.",
                 fontSize: 13, color: AppColors.lightTextColor),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
+            CurvedContainer(
+              radius: 10,
+              color: AppColors.white,
+              border: Border.all(color: AppColors.borderColor),
+              onPressed: () => Get.to(() => const ImportScreen()),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              child: Row(children: [
+                Icon(Icons.upload_file, size: 20, color: AppColors.textColor),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AppText.medium("Import from Excel", fontSize: 15),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 14),
             for (final t in MasterType.values)
               Obx(() {
                 final on = c.curMaster.value == t.index;
@@ -376,6 +393,12 @@ class _LedgerState extends State<_Ledger> {
       children: [
         Row(children: [
           Expanded(child: AppText.bold(t.label, fontSize: 24)),
+          if (!wide)
+            IconButton(
+              tooltip: "Import from Excel",
+              onPressed: () => Get.to(() => const ImportScreen()),
+              icon: Icon(Icons.upload_file, color: AppColors.textColor),
+            ),
           if (t.module != null)
             TextButton(
               onPressed: () => AppDrawer.open(c, t.module!),
