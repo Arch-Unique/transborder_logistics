@@ -142,14 +142,7 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
               }),
             ),
             children: [
-              TileLayer(
-                urlTemplate:
-                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.transborder.logistics',
-              // A tile that can't be loaded stays grey; it is no error.
-              tileProvider: NetworkTileProvider(silenceExceptions: true),
-                maxZoom: 19,
-              ),
+              const MapTiles(),
 
               // Route polyline
               if (_routePoints.isNotEmpty)
@@ -242,6 +235,7 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
                     ),
                   ],
                 ),
+              const MapCredit(),
               LiveLorries(
                 selected: _selectedDelivery?.id,
                 onTap: (p) {
@@ -655,13 +649,7 @@ class _FullScreenRouteMapState extends State<FullScreenRouteMap> {
                 interactionOptions: const InteractionOptions(flags: InteractiveFlag.all),
               ),
               children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.transborder.logistics',
-              // A tile that can't be loaded stays grey; it is no error.
-              tileProvider: NetworkTileProvider(silenceExceptions: true),
-                  maxZoom: 19,
-                ),
+                const MapTiles(),
                 if (_routePoints.isNotEmpty)
                   PolylineLayer(polylines: [
                     Polyline(
@@ -715,6 +703,7 @@ class _FullScreenRouteMapState extends State<FullScreenRouteMap> {
                       ),
                     ),
                   ]),
+                const MapCredit(),
                 const LiveLorries(),
               ],
             ),
