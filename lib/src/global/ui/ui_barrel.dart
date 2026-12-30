@@ -6,3 +6,4 @@ export '/src/global/ui/widgets/text/app_text.dart';
 export '/src/global/ui/widgets/appbar/back_appbar.dart';
 export '/src/global/ui/widgets/others/others.dart';
 export '/src/global/ui/brand/brand.dart';
+export '/src/global/ui/brand/map_tiles.dart';

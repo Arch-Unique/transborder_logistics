@@ -659,6 +659,25 @@ class _WaybillDetailPageState extends State<WaybillDetailPage>
 
   /// The waybill as a picture, sharp enough to print.
   Future<Uint8List?> _capture() async {
+    // Always the paper version: a dark page can't be printed.
+    final service = Get.find<AppService>();
+    final dark = service.isDarkMode.value;
+    if (dark) {
+      service.isDarkMode.value = false;
+      setState(() {});
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    try {
+      return await _picture();
+    } finally {
+      if (dark) {
+        service.isDarkMode.value = true;
+        if (mounted) setState(() {});
+      }
+    }
+  }
+
+  Future<Uint8List?> _picture() async {
     final sheet =
         _sheet.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (sheet == null) return null;

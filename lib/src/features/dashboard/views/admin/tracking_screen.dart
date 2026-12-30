@@ -74,9 +74,6 @@ class _TrackingScreenState extends State<TrackingScreen> {
   bool _showLoadingPoints = true;
   bool _showStreetView = false;
 
-  // Map tile URLs
-  static const _osmUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  static const _streetUrl = 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png';
 
   // ── Location helpers ────────────────────────────────────────────────────────
 
@@ -99,6 +96,8 @@ class _TrackingScreenState extends State<TrackingScreen> {
   }
 
   // ── Route fetching ──────────────────────────────────────────────────────────
+
+  bool get _anyLive => fleet.positions.isNotEmpty;
 
   Future<void> _fetchRoute(Delivery delivery) async {
     final pickup = _findLocation(delivery.pickup ?? '');
@@ -482,14 +481,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
           ),
           children: [
             // Map tiles — standard or street view
-            TileLayer(
-              urlTemplate: _showStreetView ? _streetUrl : _osmUrl,
-              subdomains: _showStreetView ? const ['a', 'b', 'c'] : const [],
-              userAgentPackageName: 'com.transborder.logistics',
-              // A tile that can't be loaded stays grey; it is no error.
-              tileProvider: NetworkTileProvider(silenceExceptions: true),
-              maxZoom: 19,
-            ),
+            MapTiles(plain: _showStreetView),
 
             // Route polyline — only for selected trip
             if (_routePoints.isNotEmpty)
@@ -562,6 +554,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
               ]),
 
             // Last, so no facility covers a lorry.
+            const MapCredit(),
             LiveLorries(
               selected: _selectedDelivery?.id,
               onTap: (p) {
@@ -580,7 +573,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
         ),
 
         // No trip selected overlay
-        if (_selectedDelivery == null)
+        if (_selectedDelivery == null && !_anyLive)
           Center(
             child: Material(
               elevation: 8, borderRadius: BorderRadius.circular(3),

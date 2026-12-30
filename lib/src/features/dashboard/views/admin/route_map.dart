@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:get/get.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:transborder_logistics/src/global/ui/brand/map_tiles.dart';
 import 'package:transborder_logistics/src/features/tracking/live_fleet.dart';
 import 'package:transborder_logistics/src/app/theme/colors.dart';
 import 'package:transborder_logistics/src/features/dashboard/controllers/dashboard_controller.dart';
@@ -142,14 +143,7 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
               }),
             ),
             children: [
-              TileLayer(
-                urlTemplate:
-                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.transborder.logistics',
-              // A tile that can't be loaded stays grey; it is no error.
-              tileProvider: NetworkTileProvider(silenceExceptions: true),
-                maxZoom: 19,
-              ),
+              const MapTiles(),
 
               // Route polyline
               if (_routePoints.isNotEmpty)
@@ -242,6 +236,7 @@ class _DeliveryRouteMapState extends State<DeliveryRouteMap> {
                     ),
                   ],
                 ),
+              const MapCredit(),
               LiveLorries(
                 selected: _selectedDelivery?.id,
                 onTap: (p) {
@@ -655,13 +650,7 @@ class _FullScreenRouteMapState extends State<FullScreenRouteMap> {
                 interactionOptions: const InteractionOptions(flags: InteractiveFlag.all),
               ),
               children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.transborder.logistics',
-              // A tile that can't be loaded stays grey; it is no error.
-              tileProvider: NetworkTileProvider(silenceExceptions: true),
-                  maxZoom: 19,
-                ),
+                const MapTiles(),
                 if (_routePoints.isNotEmpty)
                   PolylineLayer(polylines: [
                     Polyline(
@@ -715,6 +704,7 @@ class _FullScreenRouteMapState extends State<FullScreenRouteMap> {
                       ),
                     ),
                   ]),
+                const MapCredit(),
                 const LiveLorries(),
               ],
             ),
