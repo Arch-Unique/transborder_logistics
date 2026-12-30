@@ -244,6 +244,37 @@ void main() {
     expect(find.text("Reset PIN"), findsOneWidget);
   });
 
+  testWidgets("a commodity can be picked on a new trip", (t) async {
+    const size = Size(440, 1100);
+    await show(t, "form_trip", size, AddResource<Delivery>("Trips"));
+    expect(find.text("Select commodity"), findsOneWidget);
+
+    // From the field itself.
+    await t.tap(find.text("Select commodity"));
+    await t.pumpAndSettle();
+    await t.tap(find.text("Family Planning (FP)"));
+    await t.pumpAndSettle();
+    expect(find.text("Select commodity"), findsNothing);
+    expect(find.text("Family Planning (FP)"), findsOneWidget);
+
+    // From the list behind "Manage commodity types".
+    await show(t, "form_trip_again", size, AddResource<Delivery>("Trips"));
+    await t.tap(find.text("Manage commodity types"));
+    await t.pumpAndSettle();
+    expect(find.text("Tap a name to use it for Facility 1"), findsOneWidget);
+    await t.tap(find.text("Drug Revolving Fund (DRF)"));
+    await t.pumpAndSettle();
+    expect(find.text("Commodity Types"), findsNothing);
+    expect(find.text("Drug Revolving Fund (DRF)"), findsOneWidget);
+    if (shots) {
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile("shots/form_trip_picked.png"));
+    }
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 10));
+    await t.pumpAndSettle();
+  });
+
   testWidgets("trips", (t) async {
     await show(
       t,

@@ -15,6 +15,9 @@ class CustomDropdown<T> extends StatelessWidget {
   final bool hasBottomPadding;
   final bool isEnabled;
   final bool isMultiSelect;
+
+  /// Pick from the sheet with search and full names, however short the list.
+  final bool asSheet;
   Rx<T?> selectedValue = Rx<T?>(null);
 
   CustomDropdown({
@@ -30,6 +33,7 @@ class CustomDropdown<T> extends StatelessWidget {
     this.hasBottomPadding = true,
     this.isEnabled = true,
     this.isMultiSelect = false,
+    this.asSheet = false,
   });
 
   String _getItemText(DropdownMenuItem<T> item) {
@@ -88,7 +92,8 @@ class CustomDropdown<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final borderColor = AppColors.lightTextColor;
-    final useBottomSheet = items.length > 10 || _isListType() || isMultiSelect;
+    final useBottomSheet =
+        asSheet || items.length > 10 || _isListType() || isMultiSelect;
     iconColor = iconColor ?? borderColor;
     selectedValue.value = value;
     
@@ -113,16 +118,18 @@ class CustomDropdown<T> extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Obx(() {
-                              print(selectedValue.value);
+                              final text = _getDisplayText();
                               return Text(
-                                _getDisplayText(),
+                                text.isEmpty ? hint : text,
                                 textAlign: TextAlign.right,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: fontSize,
                                   fontWeight: fontWeight,
-                                  color: AppColors.textColor,
+                                  color: text.isEmpty
+                                      ? AppColors.lightTextColor
+                                      : AppColors.textColor,
                                 ),
                               );
                             }),
@@ -138,6 +145,17 @@ class CustomDropdown<T> extends StatelessWidget {
                   )
                 : DropdownButtonFormField<T>(
                     value: value,
+                    hint: Text(
+                      hint,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: Assets.appFontFamily,
+                        fontSize: fontSize,
+                        fontWeight: fontWeight,
+                        color: AppColors.lightTextColor,
+                      ),
+                    ),
                     isExpanded: true,
                     isDense: true,
                     icon: AppIcon(
@@ -153,10 +171,7 @@ class CustomDropdown<T> extends StatelessWidget {
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
                       border: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(
-                        vertical: 0.0,
-                        horizontal: 100,
-                      ),
+                      contentPadding: EdgeInsets.zero,
                       isDense: true,
                       isCollapsed: true,
                     ),
@@ -266,9 +281,11 @@ class CustomDropdown<T> extends StatelessWidget {
     required List<String> cities,
     String label = "Number of Days",
     bool hasBottomPadding = true,
+    bool asSheet = false,
   }) {
     return CustomDropdown<String>(
       hint: hint,
+      asSheet: asSheet,
       value: (selectedValue?.isEmpty ?? true) || !cities.contains(selectedValue)
           ? null
           : selectedValue,
