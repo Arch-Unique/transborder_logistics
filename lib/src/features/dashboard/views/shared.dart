@@ -3047,8 +3047,9 @@ class AddResource<T> extends StatelessWidget {
                                   children: [
                                     CustomDropdown.city(
                                       cities: names,
-                                      hint: "Select Commodity Type",
+                                      hint: "Select commodity",
                                       label: "Commodity",
+                                      asSheet: true,
                                       selectedValue: d.type,
                                       onChanged: (v) {
                                         d.type = v ?? "";
@@ -3104,10 +3105,26 @@ class AddResource<T> extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: InkWell(
-                onTap: () => Get.bottomSheet(
-                  const _ManageCommodityTypes(),
-                  isScrollControlled: true,
-                ),
+                onTap: () {
+                  // The first commodity still open gets the name tapped there.
+                  final at = itemDrafts.indexWhere(
+                    (rows) => rows.any((d) => d.type.isEmpty),
+                  );
+                  Get.bottomSheet(
+                    _ManageCommodityTypes(
+                      pickFor: at < 0 ? null : "Facility ${at + 1}",
+                      onPick: at < 0
+                          ? null
+                          : (name) {
+                              itemDrafts[at]
+                                  .firstWhere((d) => d.type.isEmpty)
+                                  .type = name;
+                              itemDrafts.refresh();
+                            },
+                    ),
+                    isScrollControlled: true,
+                  );
+                },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: AppText.medium(
@@ -4685,7 +4702,11 @@ class _ItemDraft {
 /// Add or remove the commodity types offered on trips and VAR records.
 /// Removing a type never changes trips that already use it.
 class _ManageCommodityTypes extends StatelessWidget {
-  const _ManageCommodityTypes();
+  const _ManageCommodityTypes({this.pickFor, this.onPick});
+
+  /// The stop that gets the name tapped in the list, when one still needs it.
+  final String? pickFor;
+  final void Function(String name)? onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -4751,6 +4772,14 @@ class _ManageCommodityTypes extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Center(child: AppText.medium("Commodity Types", fontSize: 16)),
+          if (onPick != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Center(
+                child: AppText.thin("Tap a name to use it for $pickFor",
+                    fontSize: 12),
+              ),
+            ),
           const SizedBox(height: 12),
           Obx(
             () => c.commodityTypesLoaded.value
@@ -4807,13 +4836,23 @@ class _ManageCommodityTypes extends StatelessWidget {
                 itemCount: list.length,
                 separatorBuilder: (_, __) =>
                     Divider(height: 1, color: AppColors.borderColor),
-                itemBuilder: (_, i) => ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(list[i].name),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline, size: 20),
-                    onPressed: () => remove(list[i]),
+                itemBuilder: (_, i) => Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(list[i].name),
+                    onTap: onPick == null
+                        ? null
+                        : () {
+                            onPick!(list[i].name);
+                            Navigator.of(context).pop();
+                          },
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline, size: 20),
+                      tooltip: "Remove from the list",
+                      onPressed: () => remove(list[i]),
+                    ),
                   ),
                 ),
               );
